@@ -1,0 +1,11 @@
+(func create-list [n: int]
+	(list
+		false false
+		(spread (* (list true) (- n 2))))
+
+(func main []
+(let [n 1_000_000
+	  xs (create-list n)
+	  rng (range 2 (+ (sqrt n) 1))]
+	
+))

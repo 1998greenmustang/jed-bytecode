@@ -1,0 +1,12 @@
+[package]
+name = "jed-lisp"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+pest = { version = "2.9.2", features = ["pretty-print"] }
+pest_derive = "2.9.2"
+pretty-print = "0.1.9"
+serde = "1.0.229"
+serde_json = "1.0.151"
+jed-bytecode = {path = "../jed_bytecode"}

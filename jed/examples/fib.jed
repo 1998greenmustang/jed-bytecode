@@ -1,0 +1,14 @@
+include time;
+
+fib = (n: Int): Int {
+	if n <= 1 {
+		return n;
+	}
+	return fib(n - 1) + fib(n - 2);
+}
+
+main = () {
+	start = time.now();
+	println(2 -> fib);
+	println(time.now() - start);
+}

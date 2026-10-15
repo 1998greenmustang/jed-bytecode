@@ -1,0 +1,8 @@
+(fun fib
+	(n)
+	(if (< n 2)
+	    (n)
+	    (fib (- n 2) (- n 1))))
+
+(fun main (a)
+  (println (fib (- 8 2))))

@@ -1,0 +1,24 @@
+[package]
+name = "jed-bytecode"
+version = "0.3.1"
+rust-version = "1.99"
+edition = "2024"
+
+[lints.clippy]
+pedantic = "warn"
+
+[profile.dev]
+opt-level = 0 
+# opt-level = 1
+
+[profile.profiling]
+inherits = "release"
+debug = true
+
+[dependencies]
+lexopt = "0.3.1"
+jed-macros = { path = "../jed-macros" }
+libc = "0.2.189"
+
+[dev-dependencies]
+criterion = "0.5.1"

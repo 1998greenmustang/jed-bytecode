@@ -1,3 +1,4 @@
+import time
 import io
 
 func main 0 {
@@ -54,14 +55,20 @@ func main 0 {
 
 	push_name prime
 	create_iter
-	store_name it
-	push_name it
+	# # store_name it
+	# # push_name it
 	iterate {
 		do_if {
-			push_name it
+			# push_name it
 			iter_current
 			call io:println
 		}
 	}
 }
+call time:now
+store 2
 call main
+call time:now
+push 2
+call jedop_sub
+call io:println

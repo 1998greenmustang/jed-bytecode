@@ -1,0 +1,20 @@
+main = () {
+	start = time:now();
+	n = 1_000_000;
+	primes = [false, false, ..([true] * n - 2)];
+
+	for p in range(2, math:sqrt(n) + 1) {
+		if prime[p] {
+			for i in range(p*p, n + 1, p) {
+				prime[i] = false;
+			}
+		}
+	}
+
+	for p in primes {
+		if p {
+			println(@current);
+		}
+	}
+	println <- (time:now() - start);
+}

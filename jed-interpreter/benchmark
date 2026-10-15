@@ -1,0 +1,4 @@
+n = $1
+
+jed = "./target/release/jed"
+python3 = "/usr/bin/env python3"
