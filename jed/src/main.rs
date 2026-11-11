@@ -1,6 +1,8 @@
+#![feature(iter_next_chunk)]
+/// used in `parser.rs`
 use pest::Parser;
 
-use crate::parser::{JedParser, Rule};
+use crate::parser::{AstNode, JedParser, Rule};
 
 mod parser;
 
@@ -16,8 +18,8 @@ fn main() {
         Ok(mut pairs) => {
             println!("{}", pairs.to_json());
 
-            // let ast = astify(&mut pairs2);
-            println!("{:?}", pairs);
+            let ast: AstNode = pairs.nth(0).unwrap().into();
+            println!("{:?}", ast);
         }
         Err(e) => eprintln!("{}", e),
     }

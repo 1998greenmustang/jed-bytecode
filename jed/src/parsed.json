@@ -1,0 +1,185 @@
+{
+  "pos": [
+    0,
+    50
+  ],
+  "pairs": [
+    {
+      "pos": [
+        0,
+        50
+      ],
+      "rule": "Program",
+      "inner": {
+        "pos": [
+          0,
+          50
+        ],
+        "pairs": [
+          {
+            "pos": [
+              0,
+              50
+            ],
+            "rule": "Assignment",
+            "inner": {
+              "pos": [
+                0,
+                49
+              ],
+              "pairs": [
+                {
+                  "pos": [
+                    0,
+                    4
+                  ],
+                  "rule": "Ident",
+                  "inner": "main"
+                },
+                {
+                  "pos": [
+                    7,
+                    49
+                  ],
+                  "rule": "Function",
+                  "inner": {
+                    "pos": [
+                      7,
+                      49
+                    ],
+                    "pairs": [
+                      {
+                        "pos": [
+                          7,
+                          9
+                        ],
+                        "rule": "Arguments",
+                        "inner": "()"
+                      },
+                      {
+                        "pos": [
+                          10,
+                          49
+                        ],
+                        "rule": "Block",
+                        "inner": {
+                          "pos": [
+                            13,
+                            47
+                          ],
+                          "pairs": [
+                            {
+                              "pos": [
+                                13,
+                                47
+                              ],
+                              "rule": "If",
+                              "inner": {
+                                "pos": [
+                                  16,
+                                  47
+                                ],
+                                "pairs": [
+                                  {
+                                    "pos": [
+                                      16,
+                                      17
+                                    ],
+                                    "rule": "Unary",
+                                    "inner": "!"
+                                  },
+                                  {
+                                    "pos": [
+                                      17,
+                                      22
+                                    ],
+                                    "rule": "Boolean",
+                                    "inner": "false"
+                                  },
+                                  {
+                                    "pos": [
+                                      23,
+                                      47
+                                    ],
+                                    "rule": "Block",
+                                    "inner": {
+                                      "pos": [
+                                        27,
+                                        43
+                                      ],
+                                      "pairs": [
+                                        {
+                                          "pos": [
+                                            27,
+                                            28
+                                          ],
+                                          "rule": "Int",
+                                          "inner": "2"
+                                        },
+                                        {
+                                          "pos": [
+                                            29,
+                                            30
+                                          ],
+                                          "rule": "Binary",
+                                          "inner": "*"
+                                        },
+                                        {
+                                          "pos": [
+                                            31,
+                                            32
+                                          ],
+                                          "rule": "Int",
+                                          "inner": "8"
+                                        },
+                                        {
+                                          "pos": [
+                                            33,
+                                            43
+                                          ],
+                                          "rule": "CallRight",
+                                          "inner": {
+                                            "pos": [
+                                              36,
+                                              43
+                                            ],
+                                            "pairs": [
+                                              {
+                                                "pos": [
+                                                  36,
+                                                  43
+                                                ],
+                                                "rule": "Ident",
+                                                "inner": "println"
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "pos": [
+              50,
+              50
+            ],
+            "rule": "EOI",
+            "inner": ""
+          }
+        ]
+      }
+    }
+  ]
+}

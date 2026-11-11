@@ -10,7 +10,7 @@ Literal = _{ String | Int | Float | List | Boolean }
 Ident = { ("_" | ASCII_ALPHA) ~ ("_" | ASCII_ALPHANUMERIC | ".")* }
 TypeIdent = { (ASCII_ALPHA_UPPER) ~ ("_" | ASCII_ALPHANUMERIC | ".")* }
 
-Assignment = { Ident ~ (":" ~ TypeExpr)? ~ "=" ~ ((Expr ~ ";") | (Function ~ (";")?)) }
+Assignment = { Ident ~ (":" ~ TypeExpr)? ~ "=" ~ ((Expr ~ ";") | (Function ~ (";")?) | (Macro ~ (";")?)) }
 TypeAssignment = { TypeIdent ~ "=" ~ TypeExpr ~ ";" }
 TypeExpr = { TypeIdent ~ TypeGenerics? ~ ("|" ~ TypeExpr)* }
 TypeGenerics = { ("<" ~ TypeExpr ~ ">") }
@@ -18,20 +18,24 @@ TypeGenerics = { ("<" ~ TypeExpr ~ ">") }
 
 
 Call = _{ CallNormal | CallLeft }
-    CallNormal = { (Ident | Function) ~ "(" ~ (Expr ~ ("," ~ Expr)*)? ~ (",")? ~ ")" }
+    CallNormal = { (Ident | Function | Macro) ~ "(" ~ (Expr ~ ("," ~ Expr)*)? ~ (",")? ~ ")" }
     CallLeft = { (Ident | Function) ~ "<-" ~ Expr }
 CallRight = { "->" ~ (Ident | Function) }
 
 Arguments = { "(" ~ (Arg ~ ("," ~ Arg)*)? ~ (",")? ~ ")" }
     Arg = { Ident ~ ":" ~ TypeIdent }
 Function = { Arguments ~ (":" ~ TypeExpr)? ~ Block }
-If = { "if" ~ Expr ~ ("else" ~ Block)? ~ Block }
+Macro = { "macro" ~ Arguments ~ (":" ~ TypeExpr)? ~ Block }
+If = { "if" ~ Expr ~ Block ~ ("else" ~ Block)? }
 
 Block = { "{" ~ (Statement | (Return ~ (";")?))* ~ "}" }
 Statement = _{ Include | Assignment | If | (Expr ~ ";") }
 Include = { ("include" ~ Ident ~ ";") }
-Expr = _{ ((BaseExpr ~ (Binary ~ BaseExpr)?) | Block) ~ CallRight* }
-BaseExpr = _{ (Unary)? ~ (Call | Term | Literal | Internal) }
+UnaryExpr = { Unary ~ BaseExpr }
+BinaryExpr = { BaseExpr ~ Binary ~ BaseExpr }
+// Expr = _{ ((BaseExpr ~ (Binary ~ BaseExpr)?) | Block) ~ CallRight* }
+Expr = { (UnaryExpr | BinaryExpr | BaseExpr | Block) ~ CallRight* }
+BaseExpr = { (Call | Term | Literal | Internal) }
 Return = { "return" ~ Expr }
 Internal = { "@" ~ Ident }
 Unary = { "!" | "~" }
