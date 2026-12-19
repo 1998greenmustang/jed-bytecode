@@ -58,12 +58,6 @@ pub union ObjectData {
     instruction: *const Instruction,
 }
 
-impl Debug for Object {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{self}")
-    }
-}
-
 impl Display for Object {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         unsafe {
@@ -97,10 +91,10 @@ impl Debug for Object {
                 ObjectKind::Integer => write!(f, "(int: {})", self.data.integer),
                 ObjectKind::Float => write!(f, "(float: {})", self.data.float),
                 ObjectKind::String => {
-                    write!(f, "(string: {})", utils::display_bytes(self.data.bytes))
+                    write!(f, "(string: {})", utils::display_bytes(*self.data.bytes))
                 }
                 ObjectKind::Bool => write!(f, "(bool: {})", self.data.boolean),
-                ObjectKind::Func => write!(f, "(func: {})", utils::display_bytes(self.data.bytes)),
+                ObjectKind::Func => write!(f, "(func: {})", utils::display_bytes(*self.data.bytes)),
                 ObjectKind::Pointer => write!(f, "(ptr: {:p})", self.data.object),
                 ObjectKind::Nil => write!(f, "(Nil)"),
                 ObjectKind::List => write!(f, "(list: {:p})", self.data.list),
