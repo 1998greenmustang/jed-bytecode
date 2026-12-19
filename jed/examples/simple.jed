@@ -1,0 +1,7 @@
+a: Int = 2;
+
+main = () {
+	if !false {
+		2 * 8 -> println -> (x: Str) {println(x);};
+	}
+}

@@ -1,0 +1,131 @@
+import io
+import time
+
+consts {
+	1000,		# 0: n
+	1,		# 1
+	0,		# 2
+	42,		# 3: lcg seed
+	1103515245,	# 4: lcg multiplier
+	12345,		# 5: lcg increment
+	2147483648,	# 6: lcg modulus (2^31)
+	2,		# 7
+}
+
+# locals are allocated in first-store order, so claim them all up front
+call time:now
+store 0 # start time
+push_const 0
+store 1 # n
+create_list 0
+store 2 # list
+push_const 3
+store 3 # x (lcg state)
+push_const 2
+store 4 # i
+push_const 2
+store 5 # j
+push_const 2
+store 6 # a
+push_const 2
+store 7 # b
+
+# fill the list with n values:
+# x = (x * 1103515245 + 12345) % 2147483648
+push 1
+do_for {
+	push 3
+	push_const 4
+	bin_op *
+	push_const 5
+	bin_op +
+	push_const 6
+	bin_op %
+	store 3
+
+	push 2
+	push 3
+	list_push
+}
+
+# bubble sort
+# for i in range(0, n - 1):
+#     for j in range(0, n - 1 - i):
+push_const 2 # 0
+push 1
+push_const 1
+bin_op - # n - 1
+push_const 1 # step
+range_loop {
+	store 4
+
+	push_const 2 # 0
+	push 1
+	push_const 1
+	bin_op -
+	push 4
+	bin_op - # n - 1 - i
+	push_const 1 # step
+	range_loop {
+		store 5
+
+		# a = lst[j]
+		push 2
+		push 5
+		list_get
+		store 6
+
+		# b = lst[j + 1]
+		push 2
+		push 5
+		push_const 1
+		bin_op +
+		list_get
+		store 7
+
+		# if a > b: swap
+		push 6
+		push 7
+		bin_op >
+		do_if {
+			# lst[j] = b
+			push 7
+			push 2
+			push 5
+			list_set
+
+			# lst[j + 1] = a
+			push 6
+			push 2
+			push 5
+			push_const 1
+			bin_op +
+			list_set
+		}
+	}
+}
+
+# first, middle, last (to compare with the python output)
+push 2
+push_const 2
+list_get
+call io:println
+
+push 2
+push 1
+push_const 7
+bin_op /
+list_get
+call io:println
+
+push 2
+push 1
+push_const 1
+bin_op -
+list_get
+call io:println
+
+call time:now
+push 0
+bin_op -
+call io:println

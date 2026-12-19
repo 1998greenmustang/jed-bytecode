@@ -14,7 +14,7 @@ pub fn generate_if_op(iden: &Ident, thing: &Vec<TokenTree>) -> String {
         }
         Some(_) => {
             format!(
-                "\"{}\" => Operation::{}({}),",
+                "\"{}\" => Instruction::{}({}),",
                 &iden.to_snake_case(),
                 iden.to_string(),
                 TokenStream::from_iter(thing.iter().map(|x| x.clone())).to_string()
@@ -22,7 +22,7 @@ pub fn generate_if_op(iden: &Ident, thing: &Vec<TokenTree>) -> String {
         }
         None => {
             format!(
-                "\"{}\" => Operation::{},",
+                "\"{}\" => Instruction::{},",
                 &iden.to_snake_case(),
                 iden.to_string(),
             )

@@ -1,0 +1,53 @@
+Term = _{ Literal | Ident }
+
+Literal = _{ String | Int | Float | List | ListConstructor | Boolean | Range }
+    String = { "\"" ~ (!"\"" ~ ANY)* ~ "\""  }
+    Int = @{ ("+" | "-")? ~ ASCII_DIGIT ~ (ASCII_DIGIT | "_")*}
+    Float = @{ Int ~ "." ~ Int }
+    List = { "[" ~ Expr? ~ ("," ~ Expr)* ~ (",")? ~ "]" }
+    ListConstructor = { "[" ~ Expr ~ (";" ~ Expr) ~ "]" }
+    Range = { "[" ~ Expr ~ (":" ~ Expr?) ~ (":" ~ Expr?)? ~ "]" }
+    Boolean = {"false" | "true"}
+
+Ident = @{ ("_" | ASCII_ALPHA) ~ ("_" | ASCII_ALPHANUMERIC | ".")* }
+TypeIdent = @{ (ASCII_ALPHA_UPPER) ~ ("_" | ASCII_ALPHANUMERIC | ".")* }
+
+Assignment = { ( Subscript | Ident ) ~ (":" ~ TypeExpr)? ~ "=" ~ ((Expr ~ ";") | (Function ~ (";")?) | (Macro ~ (";")?)) }
+TypeAssignment = { TypeIdent ~ "=" ~ TypeExpr ~ ";" }
+TypeExpr = { TypeIdent ~ TypeGenerics? ~ ("|" ~ TypeExpr)* }
+TypeGenerics = { ("<" ~ TypeExpr ~ ">") }
+
+
+
+Call = _{ CallNormal | CallLeft }
+    CallNormal = { (Ident | Function | Macro) ~ "(" ~ (Expr ~ ("," ~ Expr)*)? ~ (",")? ~ ")" }
+    CallLeft = { (Ident | Function) ~ "<-" ~ Expr }
+CallRight = { "->" ~ (Ident | Function) }
+
+Arguments = { "(" ~ (Arg ~ ("," ~ Arg)*)? ~ (",")? ~ ")" }
+    Arg = { Ident ~ ":" ~ TypeIdent }
+Function = { Arguments ~ (":" ~ TypeExpr)? ~ Block }
+Macro = { "macro" ~ Arguments ~ (":" ~ TypeExpr)? ~ Block }
+If = { "if" ~ Expr ~ Block ~ ("else" ~ Block)? }
+For = { "for" ~ Ident ~ "in" ~ Expr ~ Block }
+Continue = { "continue" ~ ";" }
+Break = { "break" ~ ";" }
+
+Block = { Label? ~ Descriptor? ~ "{" ~ (Continue | Break | Statement | (Return ~ (";")?) )* ~ "}" }
+Label = { "'" ~ ASCII_ALPHANUMERIC+ }
+Descriptor = @{ ASCII_ALPHA_LOWER+ }
+Statement = _{ Include | Assignment | If | For | (Expr ~ ";") }
+Include = { ("include" ~ Ident ~ ";") }
+UnaryExpr = { Unary ~ BaseExpr }
+BinaryExpr = { BaseExpr ~ Binary ~ Expr }
+Subscript = { Ident ~ "[" ~ Expr ~ (":" ~ Expr?)? ~ (":" ~ Expr?)? ~ "]" }// Expr = _{ ((BaseExpr ~ (Binary ~ BaseExpr)?) | Block) ~ CallRight* }
+Expr = {  ( Subscript | UnaryExpr | BinaryExpr | BaseExpr | Block ) ~ CallRight*   }
+BaseExpr = { (Call | Term | Literal | Internal) }
+Return = { "return" ~ Expr }
+Internal = { "@" ~ Ident }
+Unary = { "!" | "~" | "..." }
+Binary = { "+" | "-" | "^" | "&&" | "&" | "|" | "||" | "%" | "^" | "*" | "**" | "==" | "<=" | ">=" | "<" | ">" | "!=" | "/" | "<<" | ">>" }
+
+Program = { SOI ~ Statement* ~ EOI }
+WHITESPACE = _{ " " | "\t" | "\r" | "\n" }
+COMMENT    = _{ "//" ~ (!NEWLINE ~ ANY)* }

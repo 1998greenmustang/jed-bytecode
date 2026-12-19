@@ -1,0 +1,42 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "jed",
+      "camelcase": "Jed",
+      "title": "jed",
+      "scope": "source.jed",
+      "file-types": [
+        "jed"
+      ],
+      "injection-regex": "^jed$",
+      "highlights": "queries/highlights.scm"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "gnu",
+    "description": "jed",
+    "authors": [
+      {
+        "name": "jeron",
+        "email": "me@jeron.dev",
+        "url": "https://jeron.dev"
+      }
+    ],
+    "links": {
+      "repository": "https://sr.ht/~jeron/jed",
+      "funding": ""
+    }
+  },
+  "bindings": {
+    "c": true,
+    "go": true,
+    "java": false,
+    "node": true,
+    "python": true,
+    "rust": true,
+    "swift": false,
+    "zig": false
+  }
+}

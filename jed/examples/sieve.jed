@@ -1,0 +1,24 @@
+include io;
+include time;
+include math;
+
+start = time.now();
+
+n = 1_000_000;
+prime = [false, false, ...[true; n - 1]];
+
+for p in [2:math.sqrt(n) + 1] {
+	if prime[p] {
+		for i in [p*p:n+1:p] {
+			prime[i] = false;
+		}
+	}
+}
+
+for p in prime {
+	if p {
+		io.println(@current);
+	}
+}
+
+io.println(time.now() - start);

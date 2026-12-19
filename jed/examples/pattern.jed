@@ -1,0 +1,7 @@
+main = () {
+	truth = !false;
+	match truth {
+		true -> 2*8 |> println,
+		false -> println <| 2*8,	
+	}
+}

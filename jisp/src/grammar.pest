@@ -1,0 +1,17 @@
+WHITESPACE = _{ " " | "\t" | "\r" | "\n" }
+COMMENT    = _{ ";" ~ (!NEWLINE ~ ANY)* }
+
+program = { SOI ~ fun_def* ~ EOI }
+
+fun_def = { "(" ~ kw_fun ~ ident ~ params ~ expr ~ ")" }
+kw_fun  = @{ "fun" ~ !ident_char }
+params  = { "(" ~ ident* ~ ")" }
+
+expr = _{ call | number | ident | string }
+call = { "(" ~ expr+ ~ ")" }
+
+number = @{ "-"? ~ ASCII_DIGIT+ ~ (".")? ~ !ident_char }
+string = { "\"" ~ ( "''" | (!"'" ~ ANY) )* ~ "\"" }
+
+ident      = @{ ident_char+ }
+ident_char = _{ ASCII_ALPHANUMERIC | "_" | "+" | "-" | "*" | "/" | "<" | ">" | "=" | "!" | "?" | "%" }

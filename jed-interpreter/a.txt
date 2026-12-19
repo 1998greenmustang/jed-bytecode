@@ -1,0 +1,625 @@
+   Compiling jed v0.3.0 (/home/user/projects/jed/jed)
+warning: unused import: `libc::VMADDR_CID_HOST`
+ --> src/modules/io.rs:3:5
+  |
+3 | use libc::VMADDR_CID_HOST;
+  |     ^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0308]: mismatched types
+  --> src/modules/io.rs:49:42
+   |
+49 |     Operation::ExternFunc(b"println", 1, println),
+   |     ---------------------                ^^^^^^^ incorrect number of function parameters
+   |     |
+   |     arguments to this enum variant are incorrect
+   |
+   = note: expected fn pointer `for<'a, 'b> fn(&'a [&'b Object]) -> Response`
+                 found fn item `for<'a, 'b, 'c> fn(&'a mut VM, &'b [&'c Object]) -> Response {println}`
+note: tuple variant defined here
+  --> src/operation.rs:69:5
+   |
+69 |     ExternFunc(&'static [u8], usize, fn(&[&Object]) -> Response),
+   |     ^^^^^^^^^^
+
+error[E0308]: mismatched types
+  --> src/modules/io.rs:50:40
+   |
+50 |     Operation::ExternFunc(b"print", 1, print),
+   |     ---------------------              ^^^^^ incorrect number of function parameters
+   |     |
+   |     arguments to this enum variant are incorrect
+   |
+   = note: expected fn pointer `for<'a, 'b> fn(&'a [&'b Object]) -> Response`
+                 found fn item `for<'a, 'b, 'c> fn(&'a mut VM, &'b [&'c Object]) -> Response {print}`
+note: tuple variant defined here
+  --> src/operation.rs:69:5
+   |
+69 |     ExternFunc(&'static [u8], usize, fn(&[&Object]) -> Response),
+   |     ^^^^^^^^^^
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:41:22
+   |
+41 |         (ObjectData::Integer(left), ObjectData::Integer(right)) => match left.checked_sub(right) {
+   |                      ^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:41:49
+   |
+41 |         (ObjectData::Integer(left), ObjectData::Integer(right)) => match left.checked_sub(right) {
+   |                                                 ^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:45:22
+   |
+45 |         (ObjectData::Float(left), ObjectData::Float(right)) => unsafe {
+   |                      ^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:45:47
+   |
+45 |         (ObjectData::Float(left), ObjectData::Float(right)) => unsafe {
+   |                                               ^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `RustObject` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:50:22
+   |
+50 |         (ObjectData::RustObject(left), ObjectData::RustObject(right)) => unsafe {
+   |                      ^^^^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `RustObject` not found for this union
+
+error[E0599]: no associated function or constant named `RustObject` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:50:52
+   |
+50 |         (ObjectData::RustObject(left), ObjectData::RustObject(right)) => unsafe {
+   |                                                    ^^^^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `RustObject` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:59:22
+   |
+59 |         (ObjectData::Integer(left), ObjectData::Integer(right)) => match left.checked_mul(right) {
+   |                      ^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:59:49
+   |
+59 |         (ObjectData::Integer(left), ObjectData::Integer(right)) => match left.checked_mul(right) {
+   |                                                 ^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:63:22
+   |
+63 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+   |                      ^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:63:44
+   |
+63 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+   |                                            ^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:69:22
+   |
+69 |         (ObjectData::Integer(_), ObjectData::Integer(_)) => todo!(),
+   |                      ^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:69:46
+   |
+69 |         (ObjectData::Integer(_), ObjectData::Integer(_)) => todo!(),
+   |                                              ^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:70:22
+   |
+70 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+   |                      ^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:70:44
+   |
+70 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+   |                                            ^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:76:22
+   |
+76 |         (ObjectData::Integer(left), ObjectData::Integer(right)) => {
+   |                      ^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:76:49
+   |
+76 |         (ObjectData::Integer(left), ObjectData::Integer(right)) => {
+   |                                                 ^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:79:22
+   |
+79 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+   |                      ^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:79:44
+   |
+79 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+   |                                            ^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:85:22
+   |
+85 |         (ObjectData::Integer(left), ObjectData::Integer(right)) => {
+   |                      ^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:85:49
+   |
+85 |         (ObjectData::Integer(left), ObjectData::Integer(right)) => {
+   |                                                 ^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:88:22
+   |
+88 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+   |                      ^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:88:44
+   |
+88 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+   |                                            ^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:94:22
+   |
+94 |         (ObjectData::Integer(_), ObjectData::Integer(_)) => todo!(),
+   |                      ^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:94:46
+   |
+94 |         (ObjectData::Integer(_), ObjectData::Integer(_)) => todo!(),
+   |                                              ^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:95:22
+   |
+95 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+   |                      ^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+  --> src/modules/jed.rs:95:44
+   |
+95 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+   |                                            ^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:101:22
+    |
+101 |         (ObjectData::Integer(_), ObjectData::Integer(_)) => todo!(),
+    |                      ^^^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:101:46
+    |
+101 |         (ObjectData::Integer(_), ObjectData::Integer(_)) => todo!(),
+    |                                              ^^^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:102:22
+    |
+102 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+    |                      ^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:102:44
+    |
+102 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+    |                                            ^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:108:22
+    |
+108 |         (ObjectData::Integer(left), ObjectData::Integer(right)) => {
+    |                      ^^^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:108:49
+    |
+108 |         (ObjectData::Integer(left), ObjectData::Integer(right)) => {
+    |                                                 ^^^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:117:22
+    |
+117 |         (ObjectData::Integer(_), ObjectData::Integer(_)) => todo!(),
+    |                      ^^^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:117:46
+    |
+117 |         (ObjectData::Integer(_), ObjectData::Integer(_)) => todo!(),
+    |                                              ^^^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:118:22
+    |
+118 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+    |                      ^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:118:44
+    |
+118 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+    |                                            ^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Bool` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:124:22
+    |
+124 |         (ObjectData::Bool(left), ObjectData::Bool(right)) => {
+    |                      ^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Bool` not found for this union
+
+error[E0599]: no associated function or constant named `Bool` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:124:46
+    |
+124 |         (ObjectData::Bool(left), ObjectData::Bool(right)) => {
+    |                                              ^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Bool` not found for this union
+
+error[E0599]: no associated function or constant named `Bool` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:132:22
+    |
+132 |         (ObjectData::Bool(left), ObjectData::Bool(right)) => {
+    |                      ^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Bool` not found for this union
+
+error[E0599]: no associated function or constant named `Bool` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:132:46
+    |
+132 |         (ObjectData::Bool(left), ObjectData::Bool(right)) => {
+    |                                              ^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Bool` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:141:22
+    |
+141 |         (ObjectData::Integer(left), ObjectData::Integer(right)) => {
+    |                      ^^^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:141:49
+    |
+141 |         (ObjectData::Integer(left), ObjectData::Integer(right)) => {
+    |                                                 ^^^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:144:22
+    |
+144 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+    |                      ^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:144:44
+    |
+144 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+    |                                            ^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:151:22
+    |
+151 |         (ObjectData::Integer(left), ObjectData::Integer(right)) => {
+    |                      ^^^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:151:49
+    |
+151 |         (ObjectData::Integer(left), ObjectData::Integer(right)) => {
+    |                                                 ^^^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:155:22
+    |
+155 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+    |                      ^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+   --> src/modules/jed.rs:155:44
+    |
+155 |         (ObjectData::Float(_), ObjectData::Float(_)) => todo!(),
+    |                                            ^^^^^ associated function or constant not found in `ObjectData`
+    |
+   ::: src/object.rs:42:1
+    |
+ 42 | pub union ObjectData {
+    | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+  --> src/modules/math.rs:9:21
+   |
+ 9 |         ObjectData::Integer(n) => Response::ExternReturn(Some(((n as f64).sin() as isize).into())),
+   |                     ^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+  --> src/modules/math.rs:10:21
+   |
+10 |         ObjectData::Float(n) => Response::ExternReturn(Some(unsafe { *n }.sin().into())),
+   |                     ^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Float` not found for this union
+
+error[E0599]: no associated function or constant named `Integer` found for union `ObjectData` in the current scope
+  --> src/modules/math.rs:20:21
+   |
+20 |         ObjectData::Integer(n) => Response::ExternReturn(Some(((n as f64).cos() as isize).into())),
+   |                     ^^^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Integer` not found for this union
+
+error[E0599]: no associated function or constant named `Float` found for union `ObjectData` in the current scope
+  --> src/modules/math.rs:21:21
+   |
+21 |         ObjectData::Float(n) => Response::ExternReturn(Some(unsafe { *n }.cos().into())),
+   |                     ^^^^^ associated function or constant not found in `ObjectData`
+   |
+  ::: src/object.rs:42:1
+   |
+42 | pub union ObjectData {
+   | -------------------- associated function or constant `Float` not found for this union
+
+warning: unused variable: `vm`
+  --> src/modules/io.rs:38:10
+   |
+38 | fn print(vm: &mut VM, args: &[&Object]) -> Response {
+   |          ^^ help: if this is intentional, prefix it with an underscore: `_vm`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+Some errors have detailed explanations: E0308, E0599.
+For more information about an error, try `rustc --explain E0308`.
+warning: `jed` (lib) generated 2 warnings
+error: could not compile `jed` (lib) due to 54 previous errors; 2 warnings emitted

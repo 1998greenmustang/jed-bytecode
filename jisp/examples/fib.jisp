@@ -1,0 +1,16 @@
+(fun fib [n:int]: int
+	(if (<= 1)
+		n
+		(+ (fib (- n 1)
+		   (fib (- n 2))))))
+
+(fun main []
+	(let [start (time:now)]
+		(println (fib 2)
+		(println ((- (time:now) start))))))
+
+
+(fun 'map [fn:([a]: b) xs:list<a>]: iter
+	(map fn xs)
+)
+

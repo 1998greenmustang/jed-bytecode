@@ -1,131 +1,423 @@
-use std::{
-    fs::File,
-    io::{self, Read, Seek, SeekFrom},
-    path::Path,
-};
+#![feature(iter_next_chunk)]
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::env;
 
-use ::jed::program::Program;
-use ::jed::vm::VM;
+use jed_bytecode::program::Program;
+use jed_bytecode::span::Span;
+/// used in `parser.rs`
+use pest::Parser;
 
-const HELP: &str = "jed [COMMAND] [OPTIONS]";
-const MAGIC_NUMBER: &[u8] = "jed".as_bytes();
+use crate::parser::{JedParser, Node, NodeData, Rule, UnaryOpKind};
+use jed_bytecode::operation::{Block, Instruction, Operation, Response};
+use jed_bytecode::vm::VM;
 
-// jed commands:
-//  - compile (string -> bytecode)
-//  - run (string | bytecode)
-//  - validate (string | bytecode)
-//
-// flags:
-//  - --output/-o (path to cache dir)
-//  - --debug
+mod parser;
 
-struct Args {
-    command: Command,
-    file: String,
-    output: String,
-    debug: bool,
+type ConstTable = HashMap<String, usize>;
+type BlockList = Vec<Vec<Operation>>;
+#[derive(Clone, Copy, Debug)]
+struct Symbol {
+    global: bool,
+    index: usize,
+}
+type SymbolTable = HashMap<String, Symbol>;
+
+impl Symbol {
+    pub fn store(&self) -> Instruction {
+        Instruction::StoreLocal(self.index)
+    }
+    pub fn push(&self) -> Instruction {
+        if self.global {
+            Instruction::PushGlobal(self.index)
+        } else {
+            Instruction::PushLocal(self.index)
+        }
+    }
 }
 
-enum Command {
-    Compile,
-    Run,
-    Validate,
-}
+fn generate(
+    consts: &ConstTable,
+    blocks: &mut BlockList,
+    mut symbs: SymbolTable,
+    node: &Node,
+) -> Vec<Operation> {
+    match node.data.clone() {
+        NodeData::End => vec![Instruction::Exit.into()],
+        NodeData::Program(ast_nodes) => {
+            for x in ast_nodes.iter().filter_map(|x| {
+                if let NodeData::Assignment(id, ..) = x.data.clone() {
+                    Some(id)
+                } else {
+                    None
+                }
+            }) {
+                let len = symbs.len();
+                symbs.entry(x.as_string()).or_insert(Symbol {
+                    global: true,
+                    index: len,
+                });
+            }
+            blocks.push(vec![]);
+            let prog = ast_nodes
+                .iter()
+                .flat_map(|x| generate(consts, blocks, symbs.clone(), x))
+                .collect::<Vec<_>>();
+            blocks[0] = prog.clone();
+            prog
+        }
+        NodeData::Block(ast_nodes) => {
+            for x in ast_nodes.clone() {
+                if let NodeData::Assignment(id, ..) = x.data
+                    && let NodeData::Ident(id) = &id.data
+                {
+                    let len = symbs.len();
 
-fn parse_args() -> Result<Args, lexopt::Error> {
-    use lexopt::prelude::*;
-
-    let mut command: Option<Command> = None;
-    let mut file: Option<String> = None;
-    let mut output: Option<String> = None;
-    let mut debug = false;
-
-    let mut parser = lexopt::Parser::from_env();
-    while let Some(arg) = parser.next()? {
-        match arg {
-            Value(cmd) if command.is_none() => {
-                let cmd = cmd.string()?;
-                command = match cmd.as_str() {
-                    "compile" => Some(Command::Compile),
-                    "run" => Some(Command::Run),
-                    "validate" => Some(Command::Validate),
-                    _ => Err(format!("unknown command '{}'", cmd))?,
+                    symbs.entry(id.into()).or_insert(Symbol {
+                        global: true,
+                        index: len,
+                    });
                 }
             }
-            Value(fl) if file.is_none() => file = Some(fl.string()?),
-            Short('o') | Long("output") => output = Some(parser.value()?.parse()?),
-            Long("debug") => debug = true,
-            Short('h') | Long("help") => {
-                println!("{}", HELP);
-                std::process::exit(0);
-            }
-            _ => return Err(arg.unexpected()),
+            ast_nodes
+                .iter()
+                .flat_map(|x| generate(consts, blocks, symbs.clone(), x))
+                .collect()
         }
+        NodeData::Bool(_) | NodeData::Str(_) | NodeData::Int(_) | NodeData::Float(_) => {
+            vec![Operation {
+                operation: Instruction::PushConst(*consts.get(&node.as_string()).unwrap()),
+                span: node.span,
+            }]
+        }
+        NodeData::Ident(ident) => {
+            if let Some(sym) = symbs.get(&ident) {
+                vec![Operation {
+                    span: node.span,
+                    operation: sym.push(),
+                }]
+            } else {
+                todo!("handle parsing errors")
+            }
+        }
+        NodeData::Unary(unary_op_kind, ast_node) => {
+            if let NodeData::ListConstructor(ast_node, ast_node1) = &ast_node.data
+                && unary_op_kind == UnaryOpKind::Spread
+            {
+                let mut res = generate(consts, blocks, symbs.clone(), &ast_node);
+                res.append(&mut generate(consts, blocks, symbs.clone(), &ast_node1));
+                res.push(Operation {
+                    operation: Instruction::DuplicateManyTimes(None),
+                    span: node.span,
+                });
+                res
+            } else {
+                let mut res = generate(consts, blocks, symbs.clone(), &ast_node);
+                res.push(Operation {
+                    operation: Instruction::UnaryOp(unary_op_kind.into()),
+                    span: node.span,
+                });
+                res
+            }
+        }
+        NodeData::Binary(binary_op_kind, ast_node, ast_node1) => {
+            let mut res = generate(consts, blocks, symbs.clone(), &ast_node);
+            res.append(&mut generate(consts, blocks, symbs.clone(), &ast_node1));
+            res.push(Operation {
+                operation: Instruction::BinaryOp(binary_op_kind.into()),
+                span: node.span,
+            });
+            res
+        }
+        NodeData::Assignment(ident, _kind, value) => {
+            if let NodeData::Function(_kind, args, block) = value.clone().data {
+                let mut i = 0;
+                let mut store_args = vec![];
+                for x in args.clone() {
+                    let num = symbs.entry(x.as_string()).or_insert_with(|| {
+                        let old = i.clone();
+                        i += 1;
+                        Symbol {
+                            global: false,
+                            index: old,
+                        }
+                    });
+                    store_args.push(Operation {
+                        operation: num.store(),
+                        span: x.span,
+                    })
+                }
+                // symbs.insert(ident.as_string(), symbs.len());
+                let block = generate(consts, blocks, symbs, &block);
+                blocks.push(
+                    vec![store_args, block]
+                        .iter()
+                        .flat_map(|x| x.clone())
+                        .collect(),
+                );
+                vec![Operation {
+                    span: node.span,
+                    operation: Instruction::Func(
+                        Box::leak(Box::new(ident.as_string())).as_bytes(),
+                        args.len(),
+                        blocks.len() - 1,
+                    ),
+                }]
+                // generate(consts, HashMap::new(), ast_node1)
+            } else if let NodeData::Subscript(ident, start, _end, _steps) = ident.data {
+                let mut list = generate(consts, blocks, symbs.clone(), &value);
+                list.push(Operation {
+                    operation: symbs.get(&ident.as_string()).unwrap().push(),
+                    span: ident.span,
+                });
+                list.append(&mut generate(consts, blocks, symbs.clone(), &*start));
+                list.push(Operation {
+                    operation: Instruction::ListSet(None),
+                    span: node.span,
+                });
+                list
+            } else {
+                let mut value = generate(consts, blocks, symbs.clone(), &value);
+                let len = symbs.len();
+                let symbol = symbs.entry(ident.as_string()).or_insert(Symbol {
+                    global: false,
+                    index: len,
+                });
+                value.push(Operation {
+                    operation: symbol.store(),
+                    span: node.span,
+                });
+                value
+            }
+        }
+        NodeData::Function(kind, ast_nodes, ast_node) => todo!(),
+        NodeData::If(cond, then, els) => {
+            let mut doif = generate(consts, blocks, symbs.clone(), &cond);
+            let then_idx = blocks.len();
+            blocks.push(vec![]);
+            let then = generate(consts, blocks, symbs.clone(), &then);
+            blocks[then_idx] = then;
+            let else_block = els.map(|x| {
+                generate(consts, blocks, symbs.clone(), &x);
+                blocks.len()
+            });
+            doif.push(Operation {
+                span: node.span,
+                operation: Instruction::DoIf(then_idx),
+            });
+            doif
+        }
+        NodeData::Return(ast_node) => {
+            let mut value = generate(consts, blocks, symbs, &ast_node);
+            value.push(Operation {
+                operation: Instruction::Return,
+                span: node.span,
+            });
+            value
+        }
+        NodeData::Call(ast_node, ast_node1) => {
+            let callee = *ast_node.clone();
+            if let NodeData::Function(..) = callee.data {
+                todo!()
+            } else if let NodeData::Ident(id) = callee.data {
+                let push_stmt = Operation {
+                    operation: if id.contains('.') {
+                        Instruction::PushExtern(
+                            Box::leak(Box::new(id.replace('.', ":"))).as_bytes(),
+                        )
+                    } else {
+                        symbs.get(id.as_str()).unwrap().push()
+                    },
+                    span: callee.span,
+                };
+                let mut args = ast_node1
+                    .iter()
+                    .flat_map(|x| generate(consts, blocks, symbs.clone(), x))
+                    .collect::<Vec<_>>();
+                args.push(push_stmt);
+                args.push(Operation {
+                    operation: Instruction::Call(None),
+                    span: node.span,
+                });
+                args
+            } else {
+                panic!()
+            }
+        }
+        NodeData::Include(i) => vec![Operation {
+            operation: Instruction::Import(Box::leak(Box::new(i)).as_bytes()),
+            span: node.span,
+        }],
+        NodeData::ListConstructor(ast_node, ast_node1) => {
+            let mut value = generate(consts, blocks, symbs.clone(), &ast_node);
+            value.append(&mut generate(consts, blocks, symbs.clone(), &ast_node1));
+            value.push(Operation {
+                operation: Instruction::DuplicateManyTimes(None),
+                span: node.span,
+            });
+            value.push(Operation {
+                operation: Instruction::CreateList(None),
+                span: node.span,
+            });
+            value
+        }
+        NodeData::ListLiteral(ast_nodes) => {
+            let mut elements = ast_nodes
+                .iter()
+                .flat_map(|x| generate(consts, blocks, symbs.clone(), x))
+                .collect::<Vec<_>>();
+            elements.push(Operation {
+                operation: Instruction::CreateList(None),
+                span: node.span,
+            });
+            elements
+        }
+        NodeData::Range(ast_node, ast_node1, ast_node2) => todo!(),
+        NodeData::For(iden, thingy, block) => {
+            let local = Symbol {
+                global: false,
+                index: symbs.len(),
+            };
+            symbs.insert(iden.as_string(), local);
+
+            let block_idx = blocks.len();
+            blocks.push(vec![]);
+            let range_thingy = match thingy.data {
+                NodeData::Range(start, end, by) => {
+                    let mut start = generate(consts, blocks, symbs.clone(), &*start);
+                    start.append(
+                        &mut end
+                            .clone()
+                            .map(|x| generate(consts, blocks, symbs.clone(), &*x))
+                            .unwrap_or(vec![Operation {
+                                operation: Instruction::PushNil,
+                                span: Span::new(),
+                            }]),
+                    );
+                    start.append(
+                        &mut by
+                            .clone()
+                            .map(|x| generate(consts, blocks, symbs.clone(), &*x))
+                            .unwrap_or(vec![Operation {
+                                operation: Instruction::PushNil,
+                                span: Span::new(),
+                            }]),
+                    );
+
+                    start.push(Operation {
+                        operation: Instruction::RangeLoop(block_idx),
+                        span: thingy.span,
+                    });
+                    start
+                }
+                NodeData::Ident(iden) => {
+                    vec![
+                        Operation {
+                            operation: symbs.get(&iden).unwrap().push(),
+                            span: thingy.span,
+                        },
+                        Operation {
+                            operation: Instruction::CreateIter,
+                            span: node.span,
+                        },
+                        Operation {
+                            operation: Instruction::Iterate(block_idx),
+                            span: node.span,
+                        },
+                    ]
+                }
+                s => todo!("{s:?}"),
+            };
+            let mut block = generate(consts, blocks, symbs.clone(), &block);
+            let mut filt = block.iter().enumerate().filter_map(|(i, op)| {
+                if let Operation { operation, span } = op
+                    && let Instruction::PushLocal(var) = operation
+                    && *var == local.index
+                {
+                    Some(i)
+                } else {
+                    None
+                }
+            });
+            let cnt = filt.clone().count();
+
+            if cnt == 1
+                && let Some(0) = filt.next()
+            {
+                block.remove(0);
+            } else {
+                block.insert(
+                    0,
+                    Operation {
+                        operation: Instruction::StoreLocal(local.index),
+                        span: iden.span,
+                    },
+                );
+            }
+            blocks[block_idx] = block;
+            range_thingy
+        }
+        NodeData::Subscript(ast_node, ast_node1, ast_node2, ast_node3) => {
+            if let None = ast_node2
+                && let None = ast_node3
+            {
+                let mut i = generate(consts, blocks, symbs.clone(), &ast_node);
+                i.append(&mut generate(consts, blocks, symbs.clone(), &ast_node1));
+                i.push(Operation {
+                    operation: Instruction::ListGet(None),
+                    span: node.span,
+                });
+                i
+            } else {
+                todo!()
+            }
+        }
+        NodeData::Internal(var) => match &*var {
+            "@current" => vec![Operation {
+                operation: Instruction::IterCurrent,
+                span: node.span,
+            }],
+            _ => todo!("{var}"),
+        },
+        e => todo!("{e:?}"),
+        // NodeData::Break => Operation {
+        //     operation: Instruction::Break,
+        //     span: node.span,
+        // },
+        // NodeData::Continue => Operation {
+        //     operation: Instruction::Continue,
+        //     span: node.span,
+        // },
     }
-    Ok(Args {
-        command: command.unwrap_or_else(|| panic!("missing command")),
-        file: file.unwrap_or_else(|| panic!()),
-        output: output.unwrap_or(".jedcache/".to_owned()),
-        debug,
-    })
 }
 
-fn main() -> io::Result<()> {
-    let opts = match parse_args() {
-        Ok(opts) => opts,
-        Err(e) => panic!("{}", e),
-    };
-    let filepath = Path::new(&opts.file);
-    let output = Path::new(&opts.output);
-    // output doesnt work
-    // but yk
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    let file = std::fs::read_to_string(args.get(1).expect("provide a file!").clone())
+        .expect("my fileeeee");
+    let file = JedParser::parse(Rule::Program, &file);
+    match file {
+        Ok(mut pairs) => {
+            let ast: Node = pairs.nth(0).unwrap().into();
 
-    match opts.command {
-        Command::Compile => {
-            let mut file = File::open(filepath)?;
-            let mut string = String::new();
-            file.read_to_string(&mut string)?;
-            let program = Program::from_string(string);
-
-            let mut output_filepath = output.to_path_buf();
-            let file_name = filepath.file_stem().unwrap();
-            output_filepath.set_file_name(file_name);
-            output_filepath.set_extension("jbc");
-
-            let mut output_file = File::create(&output_filepath)?;
-            program.to_file(&mut output_file)?;
-            println!("wrote to {}", output_filepath.to_str().unwrap());
-        }
-        Command::Run => {
-            let mut file = File::open(filepath)?;
-            let mut magic_number_buffer = [0 as u8; 3];
-            let n = file.read(&mut magic_number_buffer)?;
-            if n == 3 && magic_number_buffer == MAGIC_NUMBER {
-                file.seek(SeekFrom::Start(0))?;
-                let mut vm = VM::from_file(&mut file, opts.debug)?;
-                vm.run();
-            } else {
-                file.seek(SeekFrom::Start(0))?;
-                let mut string = String::new();
-                file.read_to_string(&mut string)?;
-                let mut vm = VM::from_string(string, opts.debug);
-                vm.run();
+            let mut const_table = HashMap::new();
+            let mut const_vec = Vec::new();
+            let mut i = 0;
+            for x in ast.find_literals() {
+                const_table.entry(x.as_string()).or_insert_with(|| {
+                    const_vec.push(x.as_string());
+                    let old = i.clone();
+                    i += 1;
+                    old
+                });
             }
+
+            let blocks = &mut Default::default();
+            let generate = generate(&const_table, blocks, SymbolTable::new(), &ast);
+
+            let program = Program::from_stuff(const_vec.as_slice(), blocks.as_slice());
+            let mut vm = VM::new(program, false);
+            vm.run();
         }
-        Command::Validate => {
-            let mut file = File::open(filepath)?;
-            let mut magic_number_buffer = [0 as u8; 3];
-            let n = file.read(&mut magic_number_buffer)?;
-            if n == 3 && magic_number_buffer == MAGIC_NUMBER {
-                file.seek(SeekFrom::Start(0))?;
-                let _program = Program::from_file(&mut file)?;
-            } else {
-                file.seek(SeekFrom::Start(0))?;
-                let mut string = String::new();
-                file.read_to_string(&mut string)?;
-                let _program = Program::from_string(string);
-            }
-        }
+        Err(e) => eprintln!("{}", e),
     }
-    Ok(())
 }

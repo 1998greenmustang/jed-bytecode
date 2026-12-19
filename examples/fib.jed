@@ -1,18 +1,26 @@
+import io
+
+consts {
+	1,
+	2,
+	16
+}
+
 func fib 1 {
-	store_name n
+	store 0
 	
-	push_name n
-	push_lit 1
+	push 0
+	push_const 0
 	bin_op <=
-	return_if n
+	return_if 0
 	
-	push_name n
-	push_lit 2
+	push 0
+	push_const 1
 	bin_op -
 	call fib
 
-	push_name n
-	push_lit 1
+	push 0
+	push_const 0
 	bin_op -
 	call fib
 	
@@ -20,9 +28,9 @@ func fib 1 {
 }
 
 func main 0 {
-	push_lit 16
+	push_const 2
 	call fib
-	call_built_in println
+	call io:println
 }
 
 call main

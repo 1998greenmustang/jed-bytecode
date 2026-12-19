@@ -1,0 +1,12 @@
+===
+Simple expression
+===
+1 + 2;
+---
+
+(source_file
+(statement
+	(expr (binaryExpr
+		(baseExpr (literal (number)))
+		(binaryOp)
+		(expr (baseExpr (literal (number))))))))

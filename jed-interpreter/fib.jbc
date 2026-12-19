@@ -1,0 +1,43 @@
+import io
+import time
+
+consts {
+	1,
+	2,
+	25
+}
+
+func fib 1 {
+	store 0
+	
+	push 0
+	push_const 0
+	bin_op <=
+	return_if 0
+	
+	push 0
+	push_const 1
+	bin_op -
+	call fib
+
+	push 0
+	push_const 0
+	bin_op -
+	call fib
+	
+	bin_op +
+}
+
+func main 0 {
+	push_const 2
+	call fib
+	call io:println
+}
+
+call time:now
+store_temp
+call main
+call time:now
+push_temp
+bin_op -
+call io:println

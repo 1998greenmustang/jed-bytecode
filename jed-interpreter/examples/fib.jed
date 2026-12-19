@@ -1,0 +1,52 @@
+import io
+import time
+
+consts {
+	1,
+	2,
+	25
+}
+
+func fib 1 {
+	store_local 0
+	
+	push_local 0
+	push_const 0
+	binary_op <=
+	return_if 0
+	
+	push_local 0
+	push_const 1
+	binary_op -
+	push_global 0
+	call
+
+	push_local 0
+	push_const 0
+	binary_op -
+	push_global 0
+	call
+		
+	binary_op +
+	return
+}
+
+push_extern time:now
+call
+store_local 1
+
+push_const 2
+push_local 0
+call
+push_extern io:println
+call
+
+push_extern time:now
+call
+push_local 1
+binary_op -
+
+push_extern io:println
+call
+
+
