@@ -1,0 +1,55 @@
+func fib 1 {
+	store n
+	push n
+	push_lit 1
+	binary_op <=
+	return_if n
+	
+	push n
+	push_lit 2
+	binary_op -
+	call fib
+
+	push n
+	push_lit 1
+	binary_op -
+	call fib
+	binary_op +
+	return
+}
+
+func main 0 {
+	push_lit 0
+	push_lit 93
+	push_lit 1
+	push_range
+	create_list 92
+	store nums
+	push_lit 0
+	store i
+	do_for_in nums {
+		push nums
+		push i
+		list_get
+		call fib
+		push_lit "get"
+		call_built_in println
+
+		push nums
+		push i
+		list_set
+		push_lit "set"
+		call_built_in println
+			
+		push i
+		push_lit 1
+		binary_op +
+		store i
+	}
+
+	push nums
+	push nums
+	call_built_in println
+}
+
+call main

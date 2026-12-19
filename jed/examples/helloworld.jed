@@ -1,0 +1,10 @@
+include io;
+
+one = [...[0:10]];
+two = [...[10:20]];
+
+for o in one {
+	for t in two {
+		io.println(t);
+	}
+}

@@ -1,0 +1,82 @@
+consts {
+	1000000,
+	1,
+	false,
+	true,
+	2
+}
+
+import io
+
+func main 0 {
+	push_const 0
+	store 0
+
+# create prime list 
+	push_const 2
+	push_const 2
+	push 0
+	push_const 1
+	binary_op -
+	push_many_const 3
+	create_list
+	store 1
+
+# falsify prime index
+	# range(2, math.sqrt(n) + 1)
+	push_const 4
+	
+	push 0
+	call sqrt
+	push_const 1
+	binary_op +
+	
+	push 1
+	
+	push_range
+	create_list
+	get_iter
+	iterate {
+		store_temp
+		push 1
+		push_temp
+		list_get
+
+		do_if {
+			push_temp
+			push_temp
+			binary_op *
+
+			push 0
+			push_const 1
+			binary_op +
+
+			push_temp
+			push_range
+			create_list
+			get_iter
+			iterate {
+				store_temp
+				push_const 2
+				push 1
+				push_temp
+				list_set
+			}
+		}
+	}
+
+# print if prime
+
+	push 0
+	get_iter
+	store_temp
+	push_temp
+	iterate {
+		do_if {
+			push_temp
+			iter_current
+			call io:println
+		}
+	}
+}
+call main

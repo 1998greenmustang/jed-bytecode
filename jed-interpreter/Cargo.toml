@@ -15,10 +15,20 @@ opt-level = 0
 inherits = "release"
 debug = true
 
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+[features]
+compile = ["dep:pest"]
+profiling = []
+
 [dependencies]
 lexopt = "0.3.1"
 jed-macros = { path = "../jed-macros" }
-libc = "0.2.189"
+pest = { version = "2.9.2", optional = true }
 
 [dev-dependencies]
 criterion = "0.5.1"

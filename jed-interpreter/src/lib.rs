@@ -9,9 +9,12 @@ mod modules;
 mod object;
 pub mod operation;
 pub mod program;
-mod span;
+pub mod span;
 mod utils;
 pub mod vm;
+pub type UnOpKind = modules::jed::UnOpKind;
+pub type BinOpKind = modules::jed::BinOpKind;
+pub type Object = object::Object;
 const MAGIC_NUMBER: &[u8] = "jed".as_bytes();
 
 pub trait RustObject: Any {
@@ -68,3 +71,8 @@ pub trait RustObject: Any {
         None
     }
 }
+
+const _: () = assert!(
+    std::mem::size_of::<Object>() == 16,
+    "Object has changed in size!"
+);

@@ -6,3 +6,17 @@ edition = "2024"
 [dependencies]
 pest = { version = "2.9.2", features = ["pretty-print"] }
 pest_derive = "2.9.3"
+jed-bytecode = { path = "../jed-interpreter", features = ["compile"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+[profile.profiling]
+inherits = "release"
+debug = true
+
+[features]
+profiling = ["jed-bytecode/profiling"]

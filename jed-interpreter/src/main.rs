@@ -1,11 +1,9 @@
+use jed_bytecode::{program::Program, vm::VM};
 use std::{
     fs::File,
     io::{self, Read, Seek, SeekFrom},
     path::Path,
 };
-
-use ::jed::program::Program;
-use ::jed::vm::VM;
 
 const HELP: &str = "jed [COMMAND] [OPTIONS]";
 const MAGIC_NUMBER: &[u8] = "jed".as_bytes();

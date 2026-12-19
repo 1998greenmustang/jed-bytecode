@@ -1,23 +1,23 @@
-use std::{collections::HashMap, fs::File, io};
+use std::{collections::HashMap, fs::File, io, time::Instant};
 
 use crate::{
     error::{ProgramError, ProgramErrorKind},
     frame::Frame,
     memory::{self, list::List, stack::Stack},
     modules::io::Io,
-    object::Object,
-    operation::{Operation, Response},
+    object::{Object, ObjectKind},
+    operation::{Instruction, Operation, Response},
     program::Program,
     span::Span,
 };
 
 pub struct VM {
     pub program: Program,
+    pub current_block: usize,
     pub counter: usize,
     pub call_stack: Stack<Frame>,
     pub obj_stack: Stack<Object>,
     pub temp: Option<Object>,
-    pub current_span: Span,
     pub debug: bool,
     pub locals: Vec<Object>,
     pub io: Io,
@@ -26,14 +26,14 @@ pub struct VM {
 impl VM {
     pub fn new(program: Program, debug: bool) -> Self {
         let mut call_stack: Stack<Frame> = Stack::new();
-        call_stack.push(Frame::new(0, program.instructions.len()));
+        call_stack.push(Frame::new(0, 0, program.instructions.len()));
         VM {
             call_stack,
+            current_block: 0,
             counter: 0,
             program,
             obj_stack: Stack::new(),
             temp: None,
-            current_span: Span::empty(),
             debug,
             locals: vec![],
             io: Io::new(),
@@ -41,13 +41,18 @@ impl VM {
     }
 
     pub fn create_object(&mut self, name: &'static [u8]) -> Response {
-        if let Some(Operation::Object(_name, arity, block)) =
+        if let Some(Instruction::Object(_name, arity, block)) =
             self.program.constructors.get(name).cloned()
         {
             let obj = Object::new_data(Box::into_raw(Box::new(HashMap::new())));
             if self.obj_stack.len() >= arity {
                 self.obj_stack.push(obj);
-                self.run_block(&block.0, block.1);
+                let old = (self.current_block, self.counter);
+                self.current_block = block;
+                self.counter = 0;
+                self.run();
+                self.current_block = old.0;
+                self.counter = old.1;
                 Response::Ok
             } else {
                 Response::Error(ProgramErrorKind::StackError(arity))
@@ -57,9 +62,15 @@ impl VM {
         }
     }
 
-    pub fn call(&mut self, name: &'static [u8]) -> Response {
-        match self.program.funcs.get(name).cloned() {
-            Some(Operation::ExternFunc(_name, arity, func)) => {
+    pub fn call(&mut self, idx: usize) -> Response {
+        let obj = self.get_local(idx);
+        match obj.kind {
+            ObjectKind::Instruction
+                if let Instruction::ExternFunc(_name, arity, func) = obj.instruction() =>
+            {
+                // println!("{_name:?}: {arity}");
+                let frame = Frame::new(self.locals.len(), self.current_block, self.counter);
+                self.call_stack.push(frame.clone());
                 let args = {
                     match self.obj_stack.pop_n(arity) {
                         Ok(ts) => ts,
@@ -72,25 +83,62 @@ impl VM {
                         if let Some(obj) = maybe_obj {
                             self.obj_stack.push(obj);
                         }
+                        let frame = self.call_stack.pop().unwrap();
+                        self.goto(frame.return_address);
                         Response::Ok
                     }
                     _ => res,
                 }
             }
-            Some(Operation::Func(_name, arity, block)) => {
-                // println!("{block}");
+
+            ObjectKind::Instruction
+                if let Instruction::Func(_name, arity, block) = obj.instruction() =>
+            {
                 match unsafe { self.obj_stack.last_n(arity) } {
                     Ok(ts) => ts,
                     Err(_) => return Response::Error(ProgramErrorKind::StackError(arity)),
                 };
-                let frame = Frame::new(self.locals.len(), self.counter);
+                let frame = Frame::new(self.locals.len(), self.current_block, self.counter);
                 self.call_stack.push(frame);
-                self.run_block(&block.0, block.1);
-                let frame = self.call_stack.pop().unwrap();
-                self.goto(frame.return_address);
+                self.goto((block, 0));
+                // self.run();
                 Response::Ok
             }
-            _ => Response::Error(ProgramErrorKind::FunctionExists(name)),
+            e => {
+                println!("{obj}");
+                panic!();
+            }
+        }
+    }
+
+    pub fn call_op(&mut self, op: Instruction) -> Response {
+        match op {
+            Instruction::ExternFunc(_name, arity, func) => {
+                // println!("{_name:?}: {arity}");
+                let frame = Frame::new(self.locals.len(), self.current_block, self.counter);
+                self.call_stack.push(frame);
+                let args = {
+                    match self.obj_stack.pop_n(arity) {
+                        Ok(ts) => ts,
+                        Err(_) => return Response::Error(ProgramErrorKind::StackError(arity)),
+                    }
+                };
+                return func(args);
+            }
+
+            Instruction::Func(_name, arity, block) => {
+                match unsafe { self.obj_stack.last_n(arity) } {
+                    Ok(ts) => ts,
+                    Err(_) => return Response::Error(ProgramErrorKind::StackError(arity)),
+                };
+                let frame = Frame::new(self.locals.len(), self.current_block, self.counter);
+                self.call_stack.push(frame);
+                self.goto((block, 0));
+                Response::Ok
+            }
+            e => {
+                panic!("{e}");
+            }
         }
     }
 
@@ -110,16 +158,8 @@ impl VM {
 
     pub fn run(&mut self) {
         while let Some(op) = self.next() {
-            // println!("{op}");
-            if self.call_stack.len() > 100_000 {
-                panic!("call stack overflow");
-            }
-            if self.obj_stack.len() > 1_000_000_000 {
-                panic!("obj stack overflow");
-            }
-
+            // let start = Instant::now();
             let res = op.call(self);
-
             match res {
                 Response::Exit(code) => self.exit(Some(code)),
                 Response::Error(err) => {
@@ -127,66 +167,24 @@ impl VM {
                     self.exit(Some(1));
                 }
                 Response::Ok => continue,
-                Response::BlockReturn => unreachable!(),
+                Response::BlockReturn => {
+                    let ret = self.call_stack.last_unchecked().return_address;
+                    self.goto(ret)
+                }
                 Response::ExternReturn(obj) => {
                     obj.map(|o| self.obj_stack.push(o));
+                    let ret = self.call_stack.pop().unwrap().return_address;
+                    self.goto(ret);
                 }
                 Response::IterationDone => continue,
                 Response::FunctionReturn(obj) => {
                     obj.map(|o| self.obj_stack.push(o));
+                    let ret = self.call_stack.pop().unwrap().return_address;
+                    self.goto(ret);
                 }
-            }
-            // if self.counter == self.program.instructions.len() {
-            //     if !ran_main {
-            //         let main = self.program.register_bytes(b"main");
-
-            //         match self.program.funcs.get(main) {
-            //             Some((idx, _)) => {
-            //                 let _ = self.call(main);
-            //                 ran_main = true;
-            //             }
-            //             None => return,
-            //         }
-            //     } else {
-            //         return;
-            //     }
-            // }
-        }
-    }
-
-    pub fn run_block(&mut self, block: &List<Operation>, nlocals: usize) {
-        self.locals.resize(
-            nlocals + self.call_stack.last_unchecked().base,
-            Object::new_nil(),
-        );
-        let mut iter = block.iter();
-        while let Some(op) = iter.next() {
-            // println!("{}", op);
-            if self.call_stack.len() > 100_000 {
-                panic!("call stack overflow");
-            }
-            if self.obj_stack.len() > 10_000_000 {
-                panic!("object stack overflow");
-            }
-            let res = op.call(self);
-
-            match res {
-                Response::Exit(code) => std::process::exit(code),
-                Response::BlockReturn => break,
-                Response::Error(err) => {
-                    println!("\nruntime failure:\n{}", self.error(err));
-                    std::process::exit(1);
+                Response::BinOpReturn(obj) => {
+                    obj.map(|o| self.obj_stack.push(o));
                 }
-                Response::Ok => continue,
-                Response::IterationDone => {
-                    // break;
-                }
-                Response::ExternReturn(_) => unreachable!(),
-                Response::FunctionReturn(Some(obj)) => {
-                    self.obj_stack.push(obj);
-                    break;
-                }
-                Response::FunctionReturn(None) => break,
             }
         }
     }
@@ -198,48 +196,27 @@ impl VM {
         std::process::exit(code.unwrap_or_default());
     }
 
-    fn update_span(&mut self) {
-        let prev_op_pc = self.counter.checked_sub(1);
-        let prev_op = match prev_op_pc {
-            Some(s) => self
-                .program
-                .instructions
-                .get(s)
-                .unwrap_or(&Operation::Empty),
-            None => &Operation::Empty,
-        };
-        self.current_span = Span {
-            current_op: self
-                .program
-                .instructions
-                .get(self.counter)
-                .unwrap_or(&Operation::Empty)
-                .clone(),
-            program_count: self.counter,
-            prev_op: prev_op.clone(),
-            next_op: self
-                .program
-                .instructions
-                .get(self.counter + 1)
-                .unwrap_or(&Operation::Empty)
-                .clone(),
-        };
-    }
-
     #[inline]
-    pub fn next(&mut self) -> Option<Operation> {
-        let op = self.program.get_op(self.counter);
+    pub fn next(&mut self) -> Option<Instruction> {
+        let block = self.program.get_block(self.current_block);
+        let op = block.0.get(self.counter);
         self.counter += 1;
-        return Some(op.clone());
+        return op.map(|x| x.operation);
     }
 
     #[inline]
-    pub fn goto(&mut self, counter: usize) {
-        self.counter = counter
+    pub fn goto(&mut self, address: (usize, usize)) {
+        // println!("{:?} -> {:?}", (self.current_block, self.counter), address);
+        let base = self.call_stack.last_unchecked().base;
+        self.current_block = address.0;
+        self.counter = address.1;
+        let new_size = base + self.program.get_block(self.current_block).1;
+        if self.locals.len() < (new_size) {
+            self.locals.resize(new_size, Object::new_nil());
+        }
     }
 
     pub fn error(&mut self, e: ProgramErrorKind) -> ProgramError {
-        self.update_span();
         match e {
             ProgramErrorKind::VariableExists(_) => {
                 match self.call_stack.last().cloned() {
@@ -255,7 +232,7 @@ impl VM {
                     Err(_) => todo!(),
                 };
             }
-            ProgramErrorKind::StackError(_) => {
+            ProgramErrorKind::StackError(e) => {
                 // println!(
                 //     "call stack: {:?}",
                 //     self.call_stack
@@ -272,26 +249,32 @@ impl VM {
                 //         .map(|x| format!("{:?}", x))
                 //         .collect::<Vec<String>>()
                 // );
-                todo!()
+                todo!("{e}")
             }
             _ => {}
         };
 
-        ProgramError(e, self.current_span.clone())
+        let block = self.program.get_block(self.current_block);
+        let prev = block.0.get(self.counter - 1).unwrap();
+        ProgramError(e, prev.span)
     }
 
-    #[inline]
-    pub fn get_local(&self, idx: usize) -> Object {
-        unsafe {
-            *self
-                .locals
-                .get_unchecked(self.call_stack.last_unchecked().base + idx)
-        }
+    pub fn get_global(&self, idx: usize) -> &Object {
+        unsafe { self.locals.get_unchecked(idx) }
     }
 
-    #[inline]
+    pub fn get_local(&self, idx: usize) -> &Object {
+        let frame = self.call_stack.last_unchecked();
+        let i = frame.base + idx;
+        unsafe { self.locals.get_unchecked(i) }
+    }
+
     pub fn set_local(&mut self, idx: usize, obj: Object) {
-        self.locals
-            .insert(self.call_stack.last_unchecked().base + idx, obj);
+        self.locals[self.call_stack.last_unchecked().base + idx] = obj;
+    }
+
+    pub fn push_local(&mut self, obj: Object) -> usize {
+        self.locals.push(obj);
+        self.locals.len() - 1
     }
 }

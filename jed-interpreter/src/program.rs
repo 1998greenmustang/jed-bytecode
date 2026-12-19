@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap},
     fs::File,
     io::{self},
     mem::ManuallyDrop,
@@ -13,9 +13,13 @@ use crate::{
         Result,
     },
     memory::{Dropless, list::List, peekableiterator::PeekableIterator},
-    modules::{self, jed::BinOpKind},
+    modules::{
+        self,
+        jed::{BinOpKind, UnOpKind},
+    },
     object::Object,
-    operation::{Block, Operation},
+    operation::{self, Block, Instruction, Operation},
+    span::Span,
     utils,
 };
 
@@ -24,9 +28,9 @@ pub struct Program {
     pub saved_strings: BTreeMap<String, &'static [u8]>,
     pub instructions: ManuallyDrop<List<Operation>>,
     pub funcs: BTreeMap<&'static [u8], Operation>,
-    pub constructors: BTreeMap<&'static [u8], Operation>,
+    pub constructors: BTreeMap<&'static [u8], Instruction>,
     pub consts: Vec<Object>,
-    pub blocks: Vec<Block>,
+    pub blocks: List<Block>,
 }
 
 impl Program {
@@ -37,18 +41,18 @@ impl Program {
             instructions: Default::default(),
             funcs: BTreeMap::new(),
             constructors: BTreeMap::new(),
-            blocks: Vec::new(),
+            blocks: List::new(),
             consts: vec![],
         };
         // register keywords/stuff that not be added later
         // probably should be a macro but (:
         program.register("main".to_owned());
         for func in modules::jed::FUNCTIONS {
-            let Operation::ExternFunc(name, _, _) = func else {
+            let Instruction::ExternFunc(name, _, _) = func else {
                 unreachable!()
             };
             let name: &'static [u8] = program.register_bytes(name);
-            program.funcs.insert(name, func.clone());
+            program.funcs.insert(name, func.clone().into());
         }
         return program;
     }
@@ -56,7 +60,14 @@ impl Program {
     pub fn get_op(&self, idx: usize) -> &Operation {
         match self.instructions.get(idx) {
             Some(op) => &op,
-            None => &Operation::Exit,
+            None => &Operation {
+                operation: Instruction::Exit,
+                span: Span {
+                    start: 0,
+                    end: 0,
+                    input: "",
+                },
+            },
         }
     }
 
@@ -84,11 +95,51 @@ impl Program {
         }
     }
 
-    pub fn register_arguments(&mut self, objects: &[Object]) -> &'static [Object] {
-        let saved_bytes = self.string_arena.alloc_slice(objects);
-        let saved_bytes: &'static [Object] = unsafe { &*(saved_bytes as *const [Object]) };
-        saved_bytes
+    pub fn register_str(&mut self, string: &str) -> &'static str {
+        if string == "" {
+            return "";
+        };
+        let byte_str = string.as_bytes();
+        let byte_str: &[u8] = self.string_arena.alloc_slice(byte_str);
+        let byte_str: &'static [u8] = unsafe { &*(byte_str as *const [u8]) };
+        let byte_str: &'static str = unsafe { str::from_utf8_unchecked(byte_str) };
+        return byte_str;
     }
+
+    pub fn from_stuff(consts: &[String], blocks: &[Vec<Operation>]) -> Self {
+        let mut this = Self::new();
+        for c in consts {
+            let bytes = this.register((c).into());
+            let _ = this.parse_lit(bytes);
+        }
+        for b in blocks {
+            let mut b = b.clone();
+            let nlocals = b
+                .iter_mut()
+                .map(|x| {
+                    // might as get some saving going here
+                    x.span.input = this.register_str(x.span.input);
+
+                    // ok back to calc (short for calculation)
+                    if let Instruction::PushLocal(n) | Instruction::StoreLocal(n) = x.operation {
+                        n + 1
+                    } else {
+                        0usize
+                    }
+                })
+                .max()
+                .unwrap();
+            this.blocks
+                .push((ManuallyDrop::new(b.iter().map(|x| *x).collect()), nlocals))
+        }
+        this
+    }
+
+    // pub fn register_arguments(&mut self, objects: &[Object]) -> &'static [Object] {
+    //     let saved_bytes = self.string_arena.alloc_slice(objects);
+    //     let saved_bytes: &'static [Object] = unsafe { &*(saved_bytes as *const [Object]) };
+    //     saved_bytes
+    // }
 
     pub fn to_file(&self, _file: &mut File) -> io::Result<()> {
         todo!()
@@ -109,6 +160,10 @@ impl Program {
     /// Spans will be added later for error reporting
     pub fn from_file(_file: &mut File) -> io::Result<Self> {
         todo!()
+    }
+
+    pub fn get_block(&self, idx: usize) -> &Block {
+        unsafe { self.blocks.get_unchecked(idx) }
     }
 
     fn parse_token(text: &mut PeekableIterator<char>) -> Option<String> {
@@ -141,7 +196,7 @@ impl Program {
         }
     }
 
-    fn parse_consts(&mut self, text: &mut PeekableIterator<char>) -> Operation {
+    fn parse_consts(&mut self, text: &mut PeekableIterator<char>) -> Instruction {
         // im in the block here
         while let Some(literal) = Self::parse_token(text) {
             if literal == "," {
@@ -153,17 +208,18 @@ impl Program {
             let literal = self.register(literal);
             let _ = self.parse_lit(literal); // TODO handle error
         }
-        return Operation::Consts;
+        return Instruction::Consts;
     }
 
     fn parse_block(&mut self, text: &mut PeekableIterator<char>) -> Block {
-        let mut block = List::new();
+        let mut block: Vec<Instruction> = Vec::new();
 
         while let Some(token) = Self::parse_token(text) {
             if token == "}" {
                 break;
             }
             let op = token.as_str();
+            // println!("{op}");
             block.push(match_ops!(
                 // no argument
                 {[
@@ -174,8 +230,10 @@ impl Program {
                     Return,
                     Exit,
                     PushTemp,
+                    PushNil,
                     StoreTemp,
                     ListPush,
+                    Subscript,
                     PushRange,
                     GetPtr,
                     ReadPtr,
@@ -187,7 +245,13 @@ impl Program {
                     IterCurrent,
                     Debug
                 ]},
-                {BinOp, match Self::parse_token(text).unwrap().as_str() {
+                {UnaryOp, match Self::parse_token(text).unwrap().as_str() {
+                    "!" => UnOpKind::Not,
+                    "~" => UnOpKind::BitwiseNot,
+                    "..." => UnOpKind::Spread,
+                    _ => panic!(),
+                }}
+                {BinaryOp, match Self::parse_token(text).unwrap().as_str() {
                     "+" => BinOpKind::Add ,
                     "-" => BinOpKind::Sub ,
                     "*" => BinOpKind::Mul ,
@@ -210,11 +274,11 @@ impl Program {
                     _ => panic!(),
                 }}
                 // bytes
-                {[Import, SetAttribute, GetAttribute, CreateObject],
+                {[Import, SetAttribute, GetAttribute, CreateObject, PushExtern],
                     self.register(Self::parse_token(text).unwrap().into())},
-                {[PushConst, Push, Store, ReturnIf],
+                {[PushConst, PushLocal, PushGlobal, StoreLocal, ReturnIf],
                     utils::string_to_t(match Self::parse_token(text) {
-                        Some(v) if v.chars().all(|c| c.is_numeric()) => v,
+                        Some(v) if utils::is_numeric(&v) => v,
                         _ => {
                             text.undo();
                             "".to_string()
@@ -224,7 +288,7 @@ impl Program {
                 // option<usize>
                 {[CreateList, ListAlloc, ListSet, ListGet],
                     utils::string_to_t(match Self::parse_token(text) {
-                        Some(v) if v.chars().all(|c| c.is_numeric()) => v,
+                        Some(v) if utils::is_numeric(&v) => v,
                         _ => {
                             text.undo();
                             "".to_string()
@@ -233,27 +297,31 @@ impl Program {
                 // usize, option<usize>
                 {PushManyConst, {
                     let lit: usize = utils::string_to_t(match Self::parse_token(text) {
-                        Some(v) if v.chars().all(|c| c.is_numeric()) => v,
+                        Some(v) if utils::is_numeric(&v)  => v,
                         _ => {
                             text.undo();
                             "".to_string()
                         }
                     }).expect(""); // TODO handle parser error :D
                     let us: Option<usize> = utils::string_to_t(match Self::parse_token(text) {
-                        Some(v) if v.chars().all(|c| c.is_numeric()) => v,
+                        Some(v) if utils::is_numeric(&v) => v,
                         _ => {
                             text.undo();
                             "".to_string()
                         }
                     }).ok();
-                    Operation::PushManyConst(lit, us)
+                    Instruction::PushManyConst(lit, us)
                 }},
-                {Call, {
-                    match Self::parse_token(text) {
-                        Some(arg) => Operation::Call(Some(self.register(arg.to_string()))),
-                        _ => Operation::Call(None)
+                {[Call, DuplicateManyTimes],
+                    if let Some(token) = Self::parse_token(text) {
+                        token.parse::<usize>().ok().or({
+                            text.undo();
+                            None
+                        })
+                    } else {
+                        None
                     }
-                }}
+                }
                 {Func, {
                     let saved_name = self.register(Self::parse_token(text).unwrap());
                     let arity = Self::parse_token(text).unwrap()
@@ -263,8 +331,9 @@ impl Program {
                     match Self::parse_token(text) {
                         Some(bracket) if bracket == "{" => {
                             let b = self.parse_block(text);
-                            let op = Operation::Func(saved_name, arity, b);
-                            self.funcs.insert(saved_name, op.clone());
+                            let op = Instruction::Func(saved_name, arity, self.blocks.len());
+                            self.blocks.push(b);
+                            self.funcs.insert(saved_name, op.clone().into());
                             op
                         }
                         _ => panic!("start blocks with {{ plz")
@@ -279,8 +348,9 @@ impl Program {
                     match Self::parse_token(text) {
                         Some(bracket) if bracket == "{" => {
                             let b = self.parse_block(text);
-                            let op = Operation::Object(saved_name, arity, b);
-                            self.constructors.insert(saved_name, op.clone());
+                            let op = Instruction::Object(saved_name, arity, self.blocks.len());
+                            self.blocks.push(b);
+                            self.constructors.insert(saved_name, op.clone().into());
                             op
                         }
                         _ => panic!("start blocks with {{ plz")
@@ -297,7 +367,9 @@ impl Program {
                     match Self::parse_token(text) {
                         Some(bracket) if bracket == "{" => {
                             let b = self.parse_block(text);
-                            Operation::DoForIn(arg, b)
+                            let op = Instruction::DoForIn(arg, self.blocks.len());
+                            self.blocks.push(b);
+                            op
                         }
                         _ => panic!("start blocks with {{ plz")
                     }
@@ -305,7 +377,9 @@ impl Program {
                 {[RangeLoop, Iterate, DoIf, DoFor,]
                     match Self::parse_token(text) {
                         Some(bracket) if bracket == "{" => {
-                            self.parse_block(text)
+                            let b = self.parse_block(text);
+                            self.blocks.push(b);
+                            self.blocks.len() - 1
                         }
                         _ => panic!("start blocks with {{ plz")
                     }
@@ -321,11 +395,10 @@ impl Program {
             ));
             // buffer.push(c);
         }
-        let block = ManuallyDrop::new(block);
         let nlocals = block
             .iter()
             .map(|x| {
-                if let Operation::Push(n) | Operation::Store(n) = x {
+                if let Instruction::PushLocal(n) | Instruction::StoreLocal(n) = x {
                     *n
                 } else {
                     0usize
@@ -333,7 +406,11 @@ impl Program {
             })
             .max()
             .unwrap();
-        return (block, nlocals);
+        let block: Block = (
+            ManuallyDrop::new(block.iter().map(|x| Into::<Operation>::into(*x)).collect()),
+            nlocals,
+        );
+        return block;
     }
 
     fn remove_comments(text: String) -> String {
@@ -348,7 +425,10 @@ impl Program {
         let text = Self::remove_comments(text);
         let iter = text.chars().into_iter();
         let mut program = Self::new();
-        program.instructions = program.parse_block(&mut iter.collect()).0;
+        // reserve block 0
+        program.blocks.push(Default::default());
+        let block = program.parse_block(&mut iter.collect());
+        program.blocks.replace(0, block);
         program
     }
 
@@ -388,7 +468,7 @@ impl Program {
     }
 
     pub fn get_const(&self, idx: usize) -> Result<Object> {
-        self.consts.get(idx).ok_or(TodoError).copied()
+        self.consts.get(idx).ok_or(TodoError).cloned()
     }
 
     // pub fn get_done(&self, pc: &usize) -> Result<&usize, ProgramErrorKind> {

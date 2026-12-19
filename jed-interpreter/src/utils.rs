@@ -59,3 +59,7 @@ pub fn string_is_float_like(str: String) -> bool {
     }
     return has_dot;
 }
+
+pub fn is_numeric(str: &str) -> bool {
+    str.chars().all(|c| c.is_digit(10))
+}

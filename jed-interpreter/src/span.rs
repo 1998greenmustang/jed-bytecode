@@ -1,35 +1,49 @@
-use std::fmt::Display;
+use std::{fmt::Display, iter};
 
-use crate::operation::Operation;
-
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Span {
-    pub program_count: usize,
-    pub current_op: Operation,
-    pub prev_op: Operation,
-    pub next_op: Operation,
+    pub start: usize,
+    pub end: usize,
+    pub input: &'static str,
 }
 
 impl Span {
-    pub fn empty() -> Self {
+    pub fn new() -> Self {
         Self {
-            program_count: 0,
-            current_op: Operation::Empty,
-            prev_op: Operation::Empty,
-            next_op: Operation::Empty,
+            start: 0,
+            end: 0,
+            input: "",
         }
     }
 }
 
 impl Display for Span {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.input)?;
+        let spaces = iter::repeat_n(' ', self.start);
+        let arrows = iter::repeat_n('^', self.end - self.start);
         write!(
             f,
-            "\t{}  {}\n",
-            self.program_count.checked_sub(1).unwrap_or_default(),
-            self.prev_op,
-        )?;
-        write!(f, ">>>\t{}  {}\n", self.program_count, self.current_op)?;
-        write!(f, "\t{}  {}", self.program_count + 1, self.next_op)
+            "{}{}\n",
+            String::from_iter(spaces),
+            String::from_iter(arrows)
+        )
+    }
+}
+impl PartialEq for Span {
+    fn eq(&self, other: &Self) -> bool {
+        true
+    }
+}
+
+#[cfg(feature = "compile")]
+impl From<pest::Span<'_>> for Span {
+    fn from(value: pest::Span) -> Self {
+        Self {
+            start: value.start(),
+            end: value.end(),
+            // TODO this is cringe im p sure
+            input: Box::leak(Box::new(value.as_str().to_owned())),
+        }
     }
 }

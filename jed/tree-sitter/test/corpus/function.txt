@@ -1,0 +1,20 @@
+===
+function!
+===
+test = () {
+	return 1;
+};
+
+---
+(source_file
+      (statement
+        (assignment
+          (ident)
+          (function
+            (block
+              (statement
+                (return
+                  (expr
+                    (baseExpr
+                      (literal
+                        (number)))))))))))

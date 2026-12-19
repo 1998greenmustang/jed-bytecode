@@ -1,16 +1,18 @@
 Term = _{ Literal | Ident }
 
-Literal = _{ String | Int | Float | List | Boolean }
+Literal = _{ String | Int | Float | List | ListConstructor | Boolean | Range }
     String = { "\"" ~ (!"\"" ~ ANY)* ~ "\""  }
-    Int = @{ ("+" | "-")? ~ ASCII_DIGIT+}
+    Int = @{ ("+" | "-")? ~ ASCII_DIGIT ~ (ASCII_DIGIT | "_")*}
     Float = @{ Int ~ "." ~ Int }
-    List = { "[" ~ Expr ~ ("," ~ Expr)* ~ (",")? ~ "]" }
+    List = { "[" ~ Expr? ~ ("," ~ Expr)* ~ (",")? ~ "]" }
+    ListConstructor = { "[" ~ Expr ~ (";" ~ Expr) ~ "]" }
+    Range = { "[" ~ Expr ~ (":" ~ Expr?) ~ (":" ~ Expr?)? ~ "]" }
     Boolean = {"false" | "true"}
 
-Ident = { ("_" | ASCII_ALPHA) ~ ("_" | ASCII_ALPHANUMERIC | ".")* }
-TypeIdent = { (ASCII_ALPHA_UPPER) ~ ("_" | ASCII_ALPHANUMERIC | ".")* }
+Ident = @{ ("_" | ASCII_ALPHA) ~ ("_" | ASCII_ALPHANUMERIC | ".")* }
+TypeIdent = @{ (ASCII_ALPHA_UPPER) ~ ("_" | ASCII_ALPHANUMERIC | ".")* }
 
-Assignment = { Ident ~ (":" ~ TypeExpr)? ~ "=" ~ ((Expr ~ ";") | (Function ~ (";")?) | (Macro ~ (";")?)) }
+Assignment = { ( Subscript | Ident ) ~ (":" ~ TypeExpr)? ~ "=" ~ ((Expr ~ ";") | (Function ~ (";")?) | (Macro ~ (";")?)) }
 TypeAssignment = { TypeIdent ~ "=" ~ TypeExpr ~ ";" }
 TypeExpr = { TypeIdent ~ TypeGenerics? ~ ("|" ~ TypeExpr)* }
 TypeGenerics = { ("<" ~ TypeExpr ~ ">") }
@@ -27,18 +29,23 @@ Arguments = { "(" ~ (Arg ~ ("," ~ Arg)*)? ~ (",")? ~ ")" }
 Function = { Arguments ~ (":" ~ TypeExpr)? ~ Block }
 Macro = { "macro" ~ Arguments ~ (":" ~ TypeExpr)? ~ Block }
 If = { "if" ~ Expr ~ Block ~ ("else" ~ Block)? }
+For = { "for" ~ Ident ~ "in" ~ Expr ~ Block }
+Continue = { "continue" ~ ";" }
+Break = { "break" ~ ";" }
 
-Block = { "{" ~ (Statement | (Return ~ (";")?))* ~ "}" }
-Statement = _{ Include | Assignment | If | (Expr ~ ";") }
+Block = { Label? ~ Descriptor? ~ "{" ~ (Continue | Break | Statement | (Return ~ (";")?) )* ~ "}" }
+Label = { "'" ~ ASCII_ALPHANUMERIC+ }
+Descriptor = @{ ASCII_ALPHA_LOWER+ }
+Statement = _{ Include | Assignment | If | For | (Expr ~ ";") }
 Include = { ("include" ~ Ident ~ ";") }
 UnaryExpr = { Unary ~ BaseExpr }
-BinaryExpr = { BaseExpr ~ Binary ~ BaseExpr }
-// Expr = _{ ((BaseExpr ~ (Binary ~ BaseExpr)?) | Block) ~ CallRight* }
-Expr = { (UnaryExpr | BinaryExpr | BaseExpr | Block) ~ CallRight* }
+BinaryExpr = { BaseExpr ~ Binary ~ Expr }
+Subscript = { Ident ~ "[" ~ Expr ~ (":" ~ Expr?)? ~ (":" ~ Expr?)? ~ "]" }// Expr = _{ ((BaseExpr ~ (Binary ~ BaseExpr)?) | Block) ~ CallRight* }
+Expr = {  ( Subscript | UnaryExpr | BinaryExpr | BaseExpr | Block ) ~ CallRight*   }
 BaseExpr = { (Call | Term | Literal | Internal) }
 Return = { "return" ~ Expr }
 Internal = { "@" ~ Ident }
-Unary = { "!" | "~" }
+Unary = { "!" | "~" | "..." }
 Binary = { "+" | "-" | "^" | "&&" | "&" | "|" | "||" | "%" | "^" | "*" | "**" | "==" | "<=" | ">=" | "<" | ">" | "!=" | "/" | "<<" | ">>" }
 
 Program = { SOI ~ Statement* ~ EOI }

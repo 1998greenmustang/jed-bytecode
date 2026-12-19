@@ -2,7 +2,7 @@ use std::io::{BufWriter, Stderr, Stdout, Write};
 
 use crate::{
     object::Object,
-    operation::{Operation, Response},
+    operation::{Instruction, Response},
 };
 
 pub struct Io {
@@ -51,7 +51,7 @@ fn print(args: &[Object]) -> Response {
 
 pub const INTERNAL: bool = true;
 pub const MODULE: &[u8] = b"io";
-pub const FUNCTIONS: &[Operation] = &[
-    Operation::ExternFunc(b"println", 1, println),
-    Operation::ExternFunc(b"print", 1, print),
+pub const FUNCTIONS: &[Instruction] = &[
+    Instruction::ExternFunc(b"println", 1, println),
+    Instruction::ExternFunc(b"print", 1, print),
 ];

@@ -1,14 +1,13 @@
 include time;
+include io;
 
 fib = (n: Int): Int {
-	if n <= 1 {
+	if n < 2 {
 		return n;
 	}
 	return fib(n - 1) + fib(n - 2);
 }
 
-main = () {
-	start = time.now();
-	println(2 -> fib);
-	println(time.now() - start);
-}
+start = time.now();
+io.println(25 -> fib);
+io.println(time.now() - start);

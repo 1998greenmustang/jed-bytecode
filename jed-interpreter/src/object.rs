@@ -2,6 +2,7 @@ use crate::{
     RustObject,
     memory::list::{List, ListIter},
     object::ObjectKind::*,
+    operation::{Instruction, Operation},
     utils,
 };
 use std::{
@@ -26,9 +27,12 @@ pub enum ObjectKind {
     UnsignedInt,
     Data,
     RustObject,
+    Instruction,
+    Operation,
+    Tuple,
 }
 
-#[derive(Copy, Clone)]
+#[derive(Clone, Copy)]
 pub struct Object {
     pub kind: ObjectKind,
     pub data: ObjectData,
@@ -40,33 +44,47 @@ pub union ObjectData {
     pub integer: i64,
     pub float: f64,
     pub unsigned: u64,
-    pub bytes: &'static [u8],
+    pub bytes: *const &'static [u8],
     pub boolean: bool,
     pub list: *mut ManuallyDrop<List<Object>>,
+    pub tuple: *mut ManuallyDrop<List<Object>>,
     pub object: *mut Object,
     pub listiter: *mut ListIter<Object>,
     pub hashmap: *mut HashMap<&'static [u8], Object>,
     pub rustobj: *mut &'static dyn RustObject,
     nil: u64,
+    index: usize,
+    operation: *const Operation,
+    instruction: *const Instruction,
+}
+
+impl Debug for Object {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self}")
+    }
 }
 
 impl Display for Object {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         unsafe {
             match self.kind {
-                ObjectKind::Integer => write!(f, "{}", self.data.integer),
-                ObjectKind::Float => write!(f, "{}", self.data.float),
-                ObjectKind::String => write!(f, "{}", utils::display_bytes(self.data.bytes)),
-                ObjectKind::Bool => write!(f, "{}", self.data.boolean),
-                ObjectKind::Func => write!(f, "{}", utils::display_bytes(self.data.bytes)),
-                ObjectKind::Pointer => write!(f, "<ptr {:p}>", self.data.object),
-                ObjectKind::Nil => write!(f, "{}", "Nil"),
-                ObjectKind::List => write!(f, "{}", (**self.data.list).clone()),
-                ObjectKind::Iterator => write!(f, "<iterator {:p}>", self.data.listiter),
-                ObjectKind::UnsignedInt => write!(f, "{}", self.data.unsigned),
-                // ObjectKind::Data => write!(f, "{:?}", unsafe { *self.data.hashmap }),
-                ObjectKind::RustObject => (*self.data.rustobj).jed_display(f),
-                _ => todo!("{:?}", self.kind),
+                Integer => write!(f, "{}", self.data.integer),
+                Float => write!(f, "{}", self.data.float),
+                String => write!(f, "{}", utils::display_bytes(*self.data.bytes)),
+                Bool => write!(f, "{}", self.data.boolean),
+                Func => write!(f, "{}", utils::display_bytes(*self.data.bytes)),
+                Pointer => write!(f, "<ptr {:p}>", self.data.object),
+                Nil => write!(f, "{}", "Nil"),
+                List => write!(f, "{}", (**self.data.list).clone()),
+                Iterator => write!(f, "<iterator {:p}>", self.data.listiter),
+                UnsignedInt => write!(f, "{}", self.data.unsigned),
+                // Data => write!(f, "{:?}", unsafe { *self.data.hashmap }),
+                RustObject => (*self.data.rustobj).jed_display(f),
+                Instruction => write!(f, "{}", *self.data.instruction),
+                Operation => write!(f, "{}", (*self.data.operation).span),
+                Data => todo!(),
+                BigInteger => todo!(),
+                Tuple => todo!(),
             }
         }
     }
@@ -88,11 +106,35 @@ impl Display for ObjectKind {
             ObjectKind::UnsignedInt => write!(f, "UnsignedInt"),
             ObjectKind::Data => write!(f, "Data"),
             ObjectKind::RustObject => write!(f, "RustObject"),
+            ObjectKind::Instruction => write!(f, "Instruction"),
+            ObjectKind::Operation => write!(f, "Operation"),
+            ObjectKind::Tuple => write!(f, "Tuple"),
         }
     }
 }
 
 impl Object {
+    #[inline]
+    pub fn new_instruction(data: *const Instruction) -> Self {
+        Self {
+            kind: Instruction,
+            data: ObjectData { instruction: data },
+        }
+    }
+    #[inline]
+    pub fn new_operation(data: *const Operation) -> Self {
+        Self {
+            kind: Operation,
+            data: ObjectData { operation: data },
+        }
+    }
+    #[inline]
+    pub fn new_tuple(data: *mut ManuallyDrop<List<Object>>) -> Self {
+        Self {
+            kind: Tuple,
+            data: ObjectData { tuple: data },
+        }
+    }
     #[inline]
     pub fn new_integer(data: i64) -> Self {
         Self {
@@ -108,7 +150,7 @@ impl Object {
         }
     }
     #[inline]
-    pub fn new_string(data: &'static [u8]) -> Self {
+    pub fn new_string(data: *const &'static [u8]) -> Self {
         Self {
             kind: String,
             data: ObjectData { bytes: data },
@@ -122,10 +164,10 @@ impl Object {
         }
     }
     #[inline]
-    pub fn new_func(data: &'static [u8]) -> Self {
+    pub fn new_func(data: usize) -> Self {
         Self {
             kind: Func,
-            data: ObjectData { bytes: data },
+            data: ObjectData { index: data },
         }
     }
     #[inline]
@@ -180,6 +222,14 @@ impl Object {
         }
     }
     #[inline]
+    pub fn instruction(&self) -> Instruction {
+        unsafe { *self.data.instruction }
+    }
+    #[inline]
+    pub fn operation(&self) -> Operation {
+        unsafe { *self.data.operation }
+    }
+    #[inline]
     pub fn integer(&self) -> i64 {
         unsafe { self.data.integer }
     }
@@ -189,15 +239,11 @@ impl Object {
     }
     #[inline]
     pub fn string(&self) -> &'static [u8] {
-        unsafe { self.data.bytes }
+        unsafe { *self.data.bytes }
     }
     #[inline]
     pub fn bool(&self) -> bool {
         unsafe { self.data.boolean }
-    }
-    #[inline]
-    pub fn func(&self) -> &'static [u8] {
-        unsafe { self.data.bytes }
     }
     #[inline]
     pub fn pointer(&self) -> *mut Object {
@@ -285,6 +331,14 @@ impl From<&'static mut dyn RustObject> for Object {
 
 impl From<&'static [u8]> for Object {
     fn from(value: &'static [u8]) -> Self {
-        Self::new_string(value)
+        let bx = Box::new(value);
+        Self::new_string(Box::into_raw(bx))
+    }
+}
+
+impl From<&Instruction> for Object {
+    fn from(value: &Instruction) -> Self {
+        let bx = Box::new(value.clone());
+        Self::new_instruction(Box::into_raw(bx))
     }
 }

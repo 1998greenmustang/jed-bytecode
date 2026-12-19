@@ -8,11 +8,21 @@ use std::{
 use crate::error::ProgramErrorKind;
 
 #[derive(Debug, PartialEq, PartialOrd, Ord, Eq, Hash, Clone)]
-pub struct List<T> {
+pub struct List<T: Sized> {
     ptr: NonNull<T>,
     cap: usize,
     len: usize,
     _marker: PhantomData<T>,
+}
+
+impl<T: Sized> FromIterator<T> for List<T> {
+    fn from_iter<I: IntoIterator<Item = T>>(iter: I) -> Self {
+        let mut this = List::new();
+        for x in iter {
+            this.push(x);
+        }
+        return this;
+    }
 }
 
 impl<T: std::fmt::Display> std::fmt::Display for List<T> {
@@ -257,6 +267,14 @@ impl<T> List<T> {
         }
     }
 
+    pub fn replace(&mut self, idx: usize, elem: T) {
+        if self.len > idx {
+            unsafe { ptr::write(self.ptr.as_ptr().add(idx), elem) };
+        } else {
+            panic!("no element at index {idx}");
+        }
+    }
+
     pub fn alloc(&mut self, n: usize) {
         while self.cap < n {
             self.grow()
@@ -296,14 +314,14 @@ impl<T> List<T> {
 impl<T> Drop for List<T> {
     #[track_caller]
     fn drop(&mut self) {
-        // let caller_location = std::panic::Location::caller();
-        // let caller_line_number = caller_location.line();
-        // println!(
-        //     "called from line: {}; {}",
-        //     caller_line_number, caller_location
-        // );
-        // println!("\n\tDROP !{:?} {} {}\n", self.ptr, self.cap, self.len);
-        // println!("maybere");
+        let caller_location = std::panic::Location::caller();
+        let caller_line_number = caller_location.line();
+        println!(
+            "called from line: {}; {}",
+            caller_line_number, caller_location
+        );
+        println!("\n\tDROP !{:?} {} {}\n", self.ptr, self.cap, self.len);
+        println!("maybere");
         if self.cap != 0 {
             self.len = 0;
             let layout = Layout::array::<T>(self.cap).unwrap();

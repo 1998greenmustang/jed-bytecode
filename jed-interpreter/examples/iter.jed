@@ -1,0 +1,30 @@
+func main 0 {
+	push_lit 5
+	push_lit 10
+	create_list 2
+
+	get_iter
+	store_name iterable
+
+	push_name iterable
+	iter_next
+	call_built_in println
+
+	push_name iterable
+	iter_next
+	call_built_in println
+
+	##should fail on this one
+	##that is why its commented
+	# push_name iterable
+	# iter_next
+	# call_built_in println
+	
+	push_name iterable
+	iter_prev
+	call_built_in println
+
+	push_name iterable
+	iter_prev
+	call_built_in println
+}

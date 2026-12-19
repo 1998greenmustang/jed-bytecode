@@ -7,7 +7,7 @@ use std::{
 
 use crate::error::ProgramErrorKind;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Stack<T> {
     ptr: NonNull<T>,
     cap: usize,
@@ -105,8 +105,8 @@ impl<T> Stack<T> {
             if n > self.len {
                 Err(ProgramErrorKind::StackError(n))
             } else {
-                let nth = &*self.ptr.as_ptr().add(self.len - n);
                 self.len -= n;
+                let nth = &*self.ptr.as_ptr().add(self.len);
                 Ok(std::slice::from_raw_parts(nth, n))
             }
         }

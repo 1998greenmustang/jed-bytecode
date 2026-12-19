@@ -26,6 +26,7 @@ pub enum ProgramErrorKind {
     DoneAddress,
     RustObjectBinOp,
     DivByZero,
+    OutOfBounds,
 }
 
 impl Display for ProgramErrorKind {
@@ -81,6 +82,7 @@ impl Display for ProgramErrorKind {
                 "left and right types are mismatched, implement your own binary op"
             ),
             ProgramErrorKind::DivByZero => todo!(),
+            ProgramErrorKind::OutOfBounds => todo!(),
         }
     }
 }
@@ -90,6 +92,6 @@ pub struct ProgramError(pub ProgramErrorKind, pub Span);
 
 impl Display for ProgramError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}\ndetail:\n {}", self.1, self.0)
+        write!(f, "{}\ndetail:\n {}", self.0, self.1)
     }
 }
