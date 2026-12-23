@@ -1,4 +1,4 @@
-use std::{convert::TryInto, fmt::Display, mem::ManuallyDrop};
+use std::{convert::TryInto, fmt::Display};
 
 use jed_macros::{
     IndexFroms, IndexToSnakeCase, SnakeCaseDisplay, SnakeCaseExists, SnakeCaseToIndex,
@@ -18,7 +18,7 @@ use crate::{
 };
 
 // Operations, nlocals
-pub type Block = (ManuallyDrop<List<Operation>>, usize);
+pub type Block = (List<Operation>, usize);
 type BlockIdentifer = usize;
 type Arity = usize;
 type Index = usize;
@@ -341,18 +341,23 @@ impl Instruction {
     #[cfg_attr(feature = "profiling", inline(never))]
     fn op_create_list(&self, vm: &mut VM, maybe_n: &Option<usize>) -> Response {
         // create an empty list
-        let mut list = List::new();
 
         let num = match *maybe_n {
             Some(v) => v,
             None => vm.obj_stack.len(),
         };
+        let list = vm.create_list();
         let pop_res = vm.obj_stack.pop_n(num);
         match pop_res {
-            Ok(objs) => objs.iter().map(|o| list.push(*o)).collect::<()>(),
+            Ok(objs) => {
+                let deref_list = unsafe { list.as_mut().unwrap() };
+                for o in objs {
+                    deref_list.push(*o);
+                }
+            }
             Err(e) => return Response::Error(e),
         };
-        let obj = Object::new_list(Box::into_raw(Box::new(ManuallyDrop::new(list))));
+        let obj = Object::new_list(list);
         vm.obj_stack.push(obj);
 
         Response::Ok
@@ -627,8 +632,8 @@ impl Instruction {
         match { vm.obj_stack.pop() } {
             Ok(list_obj) if list_obj.is(ObjectKind::List) => {
                 let ls = list_obj.list();
-                let iter = Box::new(unsafe { (*ls).clone() }.iter());
-                let iter_obj = Object::new_iterator(Box::into_raw(iter));
+                let iter = vm.heaped_iter(ls);
+                let iter_obj = Object::new_iterator(iter);
                 vm.obj_stack.push(iter_obj);
                 Response::Ok
             }

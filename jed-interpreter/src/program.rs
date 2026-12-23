@@ -129,8 +129,7 @@ impl Program {
                 })
                 .max()
                 .unwrap();
-            this.blocks
-                .push((ManuallyDrop::new(b.iter().map(|x| *x).collect()), nlocals))
+            this.blocks.push((b.iter().map(|x| *x).collect(), nlocals))
         }
         this
     }
@@ -407,7 +406,7 @@ impl Program {
             .max()
             .unwrap();
         let block: Block = (
-            ManuallyDrop::new(block.iter().map(|x| Into::<Operation>::into(*x)).collect()),
+            block.iter().map(|x| Into::<Operation>::into(*x)).collect(),
             nlocals,
         );
         return block;

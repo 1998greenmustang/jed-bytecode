@@ -1,9 +1,13 @@
-use std::{collections::HashMap, fs::File, io, time::Instant};
+use std::{alloc::Layout, collections::HashMap, fs::File, io, time::Instant};
 
 use crate::{
     error::{ProgramError, ProgramErrorKind},
     frame::Frame,
-    memory::{self, list::List, stack::Stack},
+    memory::{
+        self, Dropless,
+        list::{List, ListIter},
+        stack::Stack,
+    },
     modules::io::Io,
     object::{Object, ObjectKind},
     operation::{Instruction, Operation, Response},
@@ -21,12 +25,16 @@ pub struct VM {
     pub debug: bool,
     pub locals: Vec<Object>,
     pub io: Io,
+    pub heap: Dropless,
 }
 
 impl VM {
     pub fn new(program: Program, debug: bool) -> Self {
         let mut call_stack: Stack<Frame> = Stack::new();
         call_stack.push(Frame::new(0, 0, program.instructions.len()));
+
+        // TODO you can just assume the greatest number in a push_many_const or duplicate_many_times
+        call_stack.allocate(1_000_000);
         VM {
             call_stack,
             current_block: 0,
@@ -37,6 +45,7 @@ impl VM {
             debug,
             locals: vec![],
             io: Io::new(),
+            heap: Default::default(),
         }
     }
 
@@ -276,5 +285,33 @@ impl VM {
     pub fn push_local(&mut self, obj: Object) -> usize {
         self.locals.push(obj);
         self.locals.len() - 1
+    }
+
+    #[inline(never)]
+    pub fn create_list(&mut self) -> *mut List<Object> {
+        let list = List::new();
+        let layout = Layout::for_value(&list);
+        let alloced = self.heap.alloc_raw(layout) as *mut List<Object>;
+        unsafe { alloced.copy_from_nonoverlapping(&list, 1) };
+        drop(list);
+        return alloced;
+    }
+    #[inline(never)]
+    pub fn create_map(&mut self) -> *mut HashMap<&'static [u8], Object> {
+        let map = HashMap::new();
+        let layout = Layout::for_value(&map);
+        let alloced = self.heap.alloc_raw(layout) as *mut HashMap<&'static [u8], Object>;
+        unsafe { alloced.copy_from_nonoverlapping(&map, 1) };
+        drop(map);
+        return alloced;
+    }
+
+    pub fn heaped_iter(&mut self, list: *mut List<Object>) -> *mut ListIter<Object> {
+        let iter = unsafe { list.as_ref().unwrap() }.iter();
+        let layout = Layout::for_value(&iter);
+        let alloced = self.heap.alloc_raw(layout) as *mut ListIter<Object>;
+
+        unsafe { alloced.copy_from_nonoverlapping(&iter, 1) };
+        return alloced;
     }
 }

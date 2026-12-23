@@ -39,6 +39,12 @@ impl<T> Stack<T> {
         this
     }
 
+    pub fn allocate(&mut self, n: usize) {
+        while self.cap < n {
+            self.grow();
+        }
+    }
+
     fn grow(&mut self) {
         let (new_cap, new_layout) = if self.cap == 0 {
             (1, Layout::array::<T>(1).unwrap())
@@ -207,7 +213,7 @@ impl<T> Stack<T> {
 
 impl<T> Drop for Stack<T> {
     fn drop(&mut self) {
-        if self.cap != 0 {
+        if self.cap != 1 {
             self.len = 0;
             let layout = Layout::array::<T>(self.cap).unwrap();
             unsafe {

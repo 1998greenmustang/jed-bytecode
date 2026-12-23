@@ -312,17 +312,17 @@ impl<T> List<T> {
 }
 
 impl<T> Drop for List<T> {
-    #[track_caller]
+    // #[track_caller]
     fn drop(&mut self) {
-        let caller_location = std::panic::Location::caller();
-        let caller_line_number = caller_location.line();
-        println!(
-            "called from line: {}; {}",
-            caller_line_number, caller_location
-        );
-        println!("\n\tDROP !{:?} {} {}\n", self.ptr, self.cap, self.len);
-        println!("maybere");
-        if self.cap != 0 {
+        // let caller_location = std::panic::Location::caller();
+        // let caller_line_number = caller_location.line();
+        // println!(
+        //     "called from line: {}; {}",
+        //     caller_line_number, caller_location
+        // );
+        // println!("\n\tDROP !{:?} {} {}\n", self.ptr, self.cap, self.len);
+        // println!("maybere");
+        if self.cap != 1 {
             self.len = 0;
             let layout = Layout::array::<T>(self.cap).unwrap();
             unsafe {

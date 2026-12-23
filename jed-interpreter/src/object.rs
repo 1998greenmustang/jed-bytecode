@@ -46,8 +46,8 @@ pub union ObjectData {
     pub unsigned: u64,
     pub bytes: *const &'static [u8],
     pub boolean: bool,
-    pub list: *mut ManuallyDrop<List<Object>>,
-    pub tuple: *mut ManuallyDrop<List<Object>>,
+    pub list: *mut List<Object>,
+    pub tuple: *mut List<Object>,
     pub object: *mut Object,
     pub listiter: *mut ListIter<Object>,
     pub hashmap: *mut HashMap<&'static [u8], Object>,
@@ -69,7 +69,7 @@ impl Display for Object {
                 Func => write!(f, "{}", utils::display_bytes(*self.data.bytes)),
                 Pointer => write!(f, "<ptr {:p}>", self.data.object),
                 Nil => write!(f, "{}", "Nil"),
-                List => write!(f, "{}", (**self.data.list).clone()),
+                List => write!(f, "{}", (*self.data.list).clone()),
                 Iterator => write!(f, "<iterator {:p}>", self.data.listiter),
                 UnsignedInt => write!(f, "{}", self.data.unsigned),
                 // Data => write!(f, "{:?}", unsafe { *self.data.hashmap }),
@@ -147,7 +147,7 @@ impl Object {
         }
     }
     #[inline]
-    pub fn new_tuple(data: *mut ManuallyDrop<List<Object>>) -> Self {
+    pub fn new_tuple(data: *mut List<Object>) -> Self {
         Self {
             kind: Tuple,
             data: ObjectData { tuple: data },
@@ -203,7 +203,7 @@ impl Object {
         }
     }
     #[inline]
-    pub fn new_list(data: *mut ManuallyDrop<List<Object>>) -> Self {
+    pub fn new_list(data: *mut List<Object>) -> Self {
         Self {
             kind: List,
             data: ObjectData { list: data },
@@ -268,7 +268,7 @@ impl Object {
         unsafe { self.data.object }
     }
     #[inline]
-    pub fn list(&self) -> *mut ManuallyDrop<List<Object>> {
+    pub fn list(&self) -> *mut List<Object> {
         unsafe { self.data.list }
     }
     #[inline]
