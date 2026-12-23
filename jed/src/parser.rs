@@ -19,8 +19,8 @@ pub enum Kind {
     Nothing,
 }
 
-impl From<Pair<'_, Rule>> for Kind {
-    fn from(value: Pair<Rule>) -> Self {
+impl From<Pair<'static, Rule>> for Kind {
+    fn from(value: Pair<'static, Rule>) -> Self {
         let mut inner = value.into_inner();
         if inner.len() == 1 {
             let kind = inner.next().unwrap();
@@ -65,8 +65,8 @@ impl Display for UnaryOpKind {
     }
 }
 
-impl From<Pair<'_, Rule>> for UnaryOpKind {
-    fn from(value: Pair<Rule>) -> Self {
+impl From<Pair<'static, Rule>> for UnaryOpKind {
+    fn from(value: Pair<'static, Rule>) -> Self {
         match value.as_str() {
             "!" => UnaryOpKind::Not,
             "~" => UnaryOpKind::BitNot,
@@ -156,8 +156,8 @@ impl Display for BinaryOpKind {
     }
 }
 
-impl From<Pair<'_, Rule>> for BinaryOpKind {
-    fn from(value: Pair<Rule>) -> Self {
+impl From<Pair<'static, Rule>> for BinaryOpKind {
+    fn from(value: Pair<'static, Rule>) -> Self {
         match value.as_str() {
             "+" => BinaryOpKind::Add,
             "-" => BinaryOpKind::Sub,
@@ -221,8 +221,8 @@ pub enum NodeData {
     Continue,
 }
 
-impl From<Pair<'_, Rule>> for Node {
-    fn from(value: Pair<Rule>) -> Self {
+impl From<Pair<'static, Rule>> for Node {
+    fn from(value: Pair<'static, Rule>) -> Self {
         let span = value.as_span();
         match value.as_rule() {
             Rule::Program => Node::program(value),
@@ -326,7 +326,7 @@ impl Node {
         }
     }
 
-    pub fn program(pair: Pair<Rule>) -> Self {
+    pub fn program(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         Self {
             span,
@@ -348,7 +348,7 @@ impl Node {
             ),
         }
     }
-    pub fn forr(pair: Pair<Rule>) -> Self {
+    pub fn forr(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         let mut pairs = pair.into_inner();
         let ident = {
@@ -368,7 +368,7 @@ impl Node {
         }
     }
     // Block = { "{" ~ (Statement | (Return ~ (";")?))* ~ "}" }
-    pub fn block(pair: Pair<Rule>) -> Self {
+    pub fn block(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         Node {
             span,
@@ -396,7 +396,7 @@ impl Node {
             ),
         }
     }
-    pub fn boolean(pair: Pair<Rule>) -> Self {
+    pub fn boolean(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         match pair.as_str() {
             "true" => Node {
@@ -410,43 +410,43 @@ impl Node {
             _ => unreachable!(),
         }
     }
-    pub fn string(pair: Pair<Rule>) -> Self {
+    pub fn string(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         Node {
             span,
             data: NodeData::Str(pair.as_str().split('"').nth(1).unwrap().to_owned()),
         }
     }
-    pub fn integer(pair: Pair<Rule>) -> Self {
+    pub fn integer(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         Node {
             span,
             data: NodeData::Int(i64::from_str_radix(pair.as_str(), 10).unwrap()),
         }
     }
-    pub fn float(pair: Pair<Rule>) -> Self {
+    pub fn float(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         Node {
             span,
             data: NodeData::Float(f64::from_str(pair.as_str()).unwrap()),
         }
     }
-    pub fn ident(pair: Pair<Rule>) -> Self {
+    pub fn ident(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         Node {
             span,
             data: NodeData::Ident(pair.as_str().trim().into()),
         }
     }
-    pub fn unary(pair: Pair<Rule>) -> Self {
+    pub fn unary(pair: Pair<'static, Rule>) -> Self {
         todo!("{:?}", pair)
     }
-    pub fn binary(pair: Pair<Rule>) -> Self {
+    pub fn binary(pair: Pair<'static, Rule>) -> Self {
         // BinaryExpr = { BaseExpr ~ Binary ~ BaseExpr }
         todo!("{:?}", pair)
     }
     // ident, nodef
-    pub fn assignment(pair: Pair<Rule>) -> Self {
+    pub fn assignment(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         // Assignment = { Ident ~ (":" ~ TypeExpr)? ~ "=" ~ ((Expr ~ ";") | (Function ~ (";")?) | (Macro ~ (";")?)) }
         let mut iter = pair.into_inner();
@@ -476,7 +476,7 @@ impl Node {
         }
     }
     // return, afrgs, block
-    pub fn function(pair: Pair<Rule>) -> Self {
+    pub fn function(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         let mut pairs = pair.into_inner();
         let args = pairs
@@ -518,7 +518,7 @@ impl Node {
             data: NodeData::Function(kind, args, Box::new(block)),
         }
     }
-    pub fn list(pair: Pair<Rule>) -> Self {
+    pub fn list(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         Node {
             span,
@@ -526,7 +526,7 @@ impl Node {
         }
     }
     // condition, then, else
-    pub fn iff(pair: Pair<Rule>) -> Self {
+    pub fn iff(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         let mut pairs = pair.into_inner();
         let condition = pairs.next().unwrap();
@@ -541,17 +541,17 @@ impl Node {
             ),
         }
     }
-    pub fn type_ident(pair: Pair<Rule>) -> Self {
+    pub fn type_ident(pair: Pair<'static, Rule>) -> Self {
         todo!("{:?}", pair)
     }
-    pub fn include(pair: Pair<Rule>) -> Self {
+    pub fn include(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         Node {
             span,
             data: NodeData::Include(pair.into_inner().next().unwrap().as_str().to_owned()),
         }
     }
-    pub fn subscript(pair: Pair<Rule>) -> Self {
+    pub fn subscript(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         let mut pairs = pair.into_inner();
         let ident = pairs.next().map(|x| Box::new(Node::ident(x))).unwrap();
@@ -565,7 +565,7 @@ impl Node {
         }
     }
     // Expr = { (UnaryExpr | BinaryExpr | BaseExpr | Block) ~ CallRight* }
-    pub fn expr(pair: Pair<Rule>) -> Self {
+    pub fn expr(pair: Pair<'static, Rule>) -> Self {
         let mut pairs = pair.into_inner();
         let base = pairs
             .next()
@@ -613,13 +613,13 @@ impl Node {
             base
         }
     }
-    pub fn type_assignment(pair: Pair<Rule>) -> Self {
+    pub fn type_assignment(pair: Pair<'static, Rule>) -> Self {
         todo!("{:?}", pair)
     }
-    pub fn type_expr(pair: Pair<Rule>) -> Self {
+    pub fn type_expr(pair: Pair<'static, Rule>) -> Self {
         todo!("{:?}", pair)
     }
-    pub fn list_constructor(pair: Pair<Rule>) -> Self {
+    pub fn list_constructor(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         let mut pairs = pair.into_inner().map(|x| Node::expr(x));
         let value = Box::new(pairs.next().unwrap());
@@ -629,7 +629,7 @@ impl Node {
             data: NodeData::ListConstructor(value, n),
         }
     }
-    pub fn range(pair: Pair<Rule>) -> Self {
+    pub fn range(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         let mut pairs = pair.into_inner().map(|x| Box::new(Node::expr(x)));
         let start = pairs.next().unwrap();
@@ -640,7 +640,7 @@ impl Node {
             data: NodeData::Range(start, end, by),
         }
     }
-    pub fn base_expr(pair: Pair<Rule>) -> Self {
+    pub fn base_expr(pair: Pair<'static, Rule>) -> Self {
         let mut pairs = pair.into_inner();
         let base = pairs.next().unwrap();
         match base.as_rule() {
@@ -674,7 +674,7 @@ impl Node {
             e => unreachable!("{:?}", e),
         }
     }
-    pub fn ret(pair: Pair<Rule>) -> Self {
+    pub fn ret(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         let pair = pair.into_inner().next().unwrap();
         match pair.as_rule() {
@@ -685,7 +685,7 @@ impl Node {
             _ => unreachable!(),
         }
     }
-    pub fn internal(pair: Pair<Rule>) -> Self {
+    pub fn internal(pair: Pair<'static, Rule>) -> Self {
         let span = pair.as_span().into();
         Node {
             span,
@@ -693,7 +693,7 @@ impl Node {
         }
     }
 
-    fn call_left(pair: Pair<Rule>) -> Node {
+    fn call_left(pair: Pair<'static, Rule>) -> Node {
         let span = pair.as_span().into();
         let mut pairs = pair.into_inner();
         match pairs.nth(0) {
@@ -723,7 +723,7 @@ impl Node {
         }
     }
 
-    fn call_normal(pair: Pair<Rule>) -> Node {
+    fn call_normal(pair: Pair<'static, Rule>) -> Node {
         let span = pair.as_span().into();
         let mut pairs = pair.into_inner();
         match pairs.nth(0) {

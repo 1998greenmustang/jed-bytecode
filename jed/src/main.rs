@@ -2,6 +2,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::env;
 
+use jed_bytecode::memory::Dropless;
 use jed_bytecode::program::Program;
 use jed_bytecode::span::Span;
 /// used in `parser.rs`
@@ -36,13 +37,14 @@ impl Symbol {
 }
 
 fn generate(
+    arena: &mut Dropless,
     consts: &ConstTable,
     blocks: &mut BlockList,
     mut symbs: SymbolTable,
     node: &Node,
 ) -> Vec<Operation> {
     match node.data.clone() {
-        NodeData::End => vec![Instruction::Exit.into()],
+        NodeData::End => vec![],
         NodeData::Program(ast_nodes) => {
             for x in ast_nodes.iter().filter_map(|x| {
                 if let NodeData::Assignment(id, ..) = x.data.clone() {
@@ -60,7 +62,7 @@ fn generate(
             blocks.push(vec![]);
             let prog = ast_nodes
                 .iter()
-                .flat_map(|x| generate(consts, blocks, symbs.clone(), x))
+                .flat_map(|x| generate(arena, consts, blocks, symbs.clone(), x))
                 .collect::<Vec<_>>();
             blocks[0] = prog.clone();
             prog
@@ -80,7 +82,7 @@ fn generate(
             }
             ast_nodes
                 .iter()
-                .flat_map(|x| generate(consts, blocks, symbs.clone(), x))
+                .flat_map(|x| generate(arena, consts, blocks, symbs.clone(), x))
                 .collect()
         }
         NodeData::Bool(_) | NodeData::Str(_) | NodeData::Int(_) | NodeData::Float(_) => {
@@ -103,15 +105,21 @@ fn generate(
             if let NodeData::ListConstructor(ast_node, ast_node1) = &ast_node.data
                 && unary_op_kind == UnaryOpKind::Spread
             {
-                let mut res = generate(consts, blocks, symbs.clone(), &ast_node);
-                res.append(&mut generate(consts, blocks, symbs.clone(), &ast_node1));
+                let mut res = generate(arena, consts, blocks, symbs.clone(), &ast_node);
+                res.append(&mut generate(
+                    arena,
+                    consts,
+                    blocks,
+                    symbs.clone(),
+                    &ast_node1,
+                ));
                 res.push(Operation {
                     operation: Instruction::DuplicateManyTimes(None),
                     span: node.span,
                 });
                 res
             } else {
-                let mut res = generate(consts, blocks, symbs.clone(), &ast_node);
+                let mut res = generate(arena, consts, blocks, symbs.clone(), &ast_node);
                 res.push(Operation {
                     operation: Instruction::UnaryOp(unary_op_kind.into()),
                     span: node.span,
@@ -120,8 +128,14 @@ fn generate(
             }
         }
         NodeData::Binary(binary_op_kind, ast_node, ast_node1) => {
-            let mut res = generate(consts, blocks, symbs.clone(), &ast_node);
-            res.append(&mut generate(consts, blocks, symbs.clone(), &ast_node1));
+            let mut res = generate(arena, consts, blocks, symbs.clone(), &ast_node);
+            res.append(&mut generate(
+                arena,
+                consts,
+                blocks,
+                symbs.clone(),
+                &ast_node1,
+            ));
             res.push(Operation {
                 operation: Instruction::BinaryOp(binary_op_kind.into()),
                 span: node.span,
@@ -147,7 +161,7 @@ fn generate(
                     })
                 }
                 // symbs.insert(ident.as_string(), symbs.len());
-                let block = generate(consts, blocks, symbs, &block);
+                let block = generate(arena, consts, blocks, symbs, &block);
                 blocks.push(
                     vec![store_args, block]
                         .iter()
@@ -157,26 +171,26 @@ fn generate(
                 vec![Operation {
                     span: node.span,
                     operation: Instruction::Func(
-                        Box::leak(Box::new(ident.as_string())).as_bytes(),
+                        register(arena, ident.as_string()),
                         args.len(),
                         blocks.len() - 1,
                     ),
                 }]
-                // generate(consts, HashMap::new(), ast_node1)
+                // generate(arena, consts, HashMap::new(), ast_node1)
             } else if let NodeData::Subscript(ident, start, _end, _steps) = ident.data {
-                let mut list = generate(consts, blocks, symbs.clone(), &value);
+                let mut list = generate(arena, consts, blocks, symbs.clone(), &value);
                 list.push(Operation {
                     operation: symbs.get(&ident.as_string()).unwrap().push(),
                     span: ident.span,
                 });
-                list.append(&mut generate(consts, blocks, symbs.clone(), &*start));
+                list.append(&mut generate(arena, consts, blocks, symbs.clone(), &*start));
                 list.push(Operation {
                     operation: Instruction::ListSet(None),
                     span: node.span,
                 });
                 list
             } else {
-                let mut value = generate(consts, blocks, symbs.clone(), &value);
+                let mut value = generate(arena, consts, blocks, symbs.clone(), &value);
                 let len = symbs.len();
                 let symbol = symbs.entry(ident.as_string()).or_insert(Symbol {
                     global: false,
@@ -191,13 +205,13 @@ fn generate(
         }
         NodeData::Function(kind, ast_nodes, ast_node) => todo!(),
         NodeData::If(cond, then, els) => {
-            let mut doif = generate(consts, blocks, symbs.clone(), &cond);
+            let mut doif = generate(arena, consts, blocks, symbs.clone(), &cond);
             let then_idx = blocks.len();
             blocks.push(vec![]);
-            let then = generate(consts, blocks, symbs.clone(), &then);
+            let then = generate(arena, consts, blocks, symbs.clone(), &then);
             blocks[then_idx] = then;
             let else_block = els.map(|x| {
-                generate(consts, blocks, symbs.clone(), &x);
+                generate(arena, consts, blocks, symbs.clone(), &x);
                 blocks.len()
             });
             doif.push(Operation {
@@ -207,7 +221,7 @@ fn generate(
             doif
         }
         NodeData::Return(ast_node) => {
-            let mut value = generate(consts, blocks, symbs, &ast_node);
+            let mut value = generate(arena, consts, blocks, symbs, &ast_node);
             value.push(Operation {
                 operation: Instruction::Return,
                 span: node.span,
@@ -221,9 +235,8 @@ fn generate(
             } else if let NodeData::Ident(id) = callee.data {
                 let push_stmt = Operation {
                     operation: if id.contains('.') {
-                        Instruction::PushExtern(
-                            Box::leak(Box::new(id.replace('.', ":"))).as_bytes(),
-                        )
+                        let id = register(arena, id.replace('.', ":"));
+                        Instruction::PushExtern(id)
                     } else {
                         symbs.get(id.as_str()).unwrap().push()
                     },
@@ -231,7 +244,7 @@ fn generate(
                 };
                 let mut args = ast_node1
                     .iter()
-                    .flat_map(|x| generate(consts, blocks, symbs.clone(), x))
+                    .flat_map(|x| generate(arena, consts, blocks, symbs.clone(), x))
                     .collect::<Vec<_>>();
                 args.push(push_stmt);
                 args.push(Operation {
@@ -244,12 +257,18 @@ fn generate(
             }
         }
         NodeData::Include(i) => vec![Operation {
-            operation: Instruction::Import(Box::leak(Box::new(i)).as_bytes()),
+            operation: Instruction::Import(register(arena, i)),
             span: node.span,
         }],
         NodeData::ListConstructor(ast_node, ast_node1) => {
-            let mut value = generate(consts, blocks, symbs.clone(), &ast_node);
-            value.append(&mut generate(consts, blocks, symbs.clone(), &ast_node1));
+            let mut value = generate(arena, consts, blocks, symbs.clone(), &ast_node);
+            value.append(&mut generate(
+                arena,
+                consts,
+                blocks,
+                symbs.clone(),
+                &ast_node1,
+            ));
             value.push(Operation {
                 operation: Instruction::DuplicateManyTimes(None),
                 span: node.span,
@@ -263,7 +282,7 @@ fn generate(
         NodeData::ListLiteral(ast_nodes) => {
             let mut elements = ast_nodes
                 .iter()
-                .flat_map(|x| generate(consts, blocks, symbs.clone(), x))
+                .flat_map(|x| generate(arena, consts, blocks, symbs.clone(), x))
                 .collect::<Vec<_>>();
             elements.push(Operation {
                 operation: Instruction::CreateList(None),
@@ -283,11 +302,11 @@ fn generate(
             blocks.push(vec![]);
             let range_thingy = match thingy.data {
                 NodeData::Range(start, end, by) => {
-                    let mut start = generate(consts, blocks, symbs.clone(), &*start);
+                    let mut start = generate(arena, consts, blocks, symbs.clone(), &*start);
                     start.append(
                         &mut end
                             .clone()
-                            .map(|x| generate(consts, blocks, symbs.clone(), &*x))
+                            .map(|x| generate(arena, consts, blocks, symbs.clone(), &*x))
                             .unwrap_or(vec![Operation {
                                 operation: Instruction::PushNil,
                                 span: Span::new(),
@@ -296,7 +315,7 @@ fn generate(
                     start.append(
                         &mut by
                             .clone()
-                            .map(|x| generate(consts, blocks, symbs.clone(), &*x))
+                            .map(|x| generate(arena, consts, blocks, symbs.clone(), &*x))
                             .unwrap_or(vec![Operation {
                                 operation: Instruction::PushNil,
                                 span: Span::new(),
@@ -327,7 +346,7 @@ fn generate(
                 }
                 s => todo!("{s:?}"),
             };
-            let mut block = generate(consts, blocks, symbs.clone(), &block);
+            let mut block = generate(arena, consts, blocks, symbs.clone(), &block);
             let mut filt = block.iter().enumerate().filter_map(|(i, op)| {
                 if let Operation { operation, span } = op
                     && let Instruction::PushLocal(var) = operation
@@ -360,8 +379,14 @@ fn generate(
             if let None = ast_node2
                 && let None = ast_node3
             {
-                let mut i = generate(consts, blocks, symbs.clone(), &ast_node);
-                i.append(&mut generate(consts, blocks, symbs.clone(), &ast_node1));
+                let mut i = generate(arena, consts, blocks, symbs.clone(), &ast_node);
+                i.append(&mut generate(
+                    arena,
+                    consts,
+                    blocks,
+                    symbs.clone(),
+                    &ast_node1,
+                ));
                 i.push(Operation {
                     operation: Instruction::ListGet(None),
                     span: node.span,
@@ -389,12 +414,21 @@ fn generate(
         // },
     }
 }
+pub fn register(arena: &mut Dropless, string: String) -> &'static [u8] {
+    let byte_str = string.as_bytes();
+    let byte_str: &[u8] = arena.alloc_slice(byte_str);
+    let byte_str: &'static [u8] = unsafe { &*(byte_str as *const [u8]) };
+    return byte_str;
+}
 
 fn main() {
     let args: Vec<String> = env::args().collect();
     let file = std::fs::read_to_string(args.get(1).expect("provide a file!").clone())
         .expect("my fileeeee");
-    let file = JedParser::parse(Rule::Program, &file);
+    let mut arena = &mut Default::default();
+    let file = register(arena, file);
+    let file: &'static str = unsafe { str::from_utf8_unchecked(file) };
+    let file = JedParser::parse(Rule::Program, file);
     match file {
         Ok(mut pairs) => {
             let ast: Node = pairs.nth(0).unwrap().into();
@@ -412,7 +446,14 @@ fn main() {
             }
 
             let blocks = &mut Default::default();
-            let generate = generate(&const_table, blocks, SymbolTable::new(), &ast);
+            let generate = generate(&mut arena, &const_table, blocks, SymbolTable::new(), &ast);
+            println!(
+                "{:?}",
+                blocks
+                    .into_iter()
+                    .map(|x| x.iter().map(|x| x.operation).collect())
+                    .collect::<Vec<Vec<_>>>()
+            );
 
             let program = Program::from_stuff(const_vec.as_slice(), blocks.as_slice());
             let mut vm = VM::new(program, false);

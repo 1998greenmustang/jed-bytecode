@@ -37,13 +37,13 @@ impl PartialEq for Span {
 }
 
 #[cfg(feature = "compile")]
-impl From<pest::Span<'_>> for Span {
-    fn from(value: pest::Span) -> Self {
+impl From<pest::Span<'static>> for Span {
+    fn from(value: pest::Span<'static>) -> Self {
         Self {
             start: value.start(),
             end: value.end(),
             // TODO this is cringe im p sure
-            input: Box::leak(Box::new(value.as_str().to_owned())),
+            input: value.as_str(),
         }
     }
 }
